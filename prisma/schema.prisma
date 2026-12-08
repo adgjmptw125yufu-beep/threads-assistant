@@ -1,0 +1,428 @@
+// Threads運用アシスタント — データモデル
+// 日時はすべて UTC で保存する（表示時にユーザーのタイムゾーンへ変換）。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum FetchMode {
+  api
+  manual
+}
+
+enum PostPattern {
+  hook
+  empathy
+  question
+  howto
+  story
+}
+
+enum DraftStatus {
+  draft
+  approved
+  scheduled
+  published
+  failed
+}
+
+enum ScheduleStatus {
+  scheduled
+  publishing
+  published
+  failed
+  canceled
+}
+
+enum DataSource {
+  api
+  manual
+}
+
+enum AuthorKind {
+  ai
+  user
+}
+
+enum AssistMode {
+  learning
+  quick
+}
+
+// ───────────── アカウント ─────────────
+
+model User {
+  id           String     @id @default(cuid())
+  timezone     String     @default("Asia/Tokyo")
+  assistMode   AssistMode @default(quick)
+  aiDailyLimit Int        @default(100)
+  notifyEmail  String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  account       ThreadsAccount?
+  concept       ConceptProfile?
+  researches    CompetitorResearch[]
+  drafts        PostDraft[]
+  reports       ImprovementReport[]
+  notifications Notification[]
+  aiUsage       AiUsage[]
+  quotaLogs     ApiQuotaLog[]
+}
+
+model ThreadsAccount {
+  id                  String    @id @default(cuid())
+  userId              String    @unique
+  threadsUserId       String    @unique
+  username            String
+  name                String?
+  profilePictureUrl   String?
+  biography           String?
+  isVerified          Boolean   @default(false)
+  /// AES-256-GCM で暗号化したアクセストークン（v1:iv:tag:data）
+  tokenCiphertext     String
+  tokenExpiresAt      DateTime
+  /// 長期トークンを発行・更新した時刻（発行から24時間たたないと更新できない）
+  tokenIssuedAt       DateTime
+  /// 権限の付与期限（90日）。非公開プロフィールは更新しても延長されない
+  permissionExpiresAt DateTime?
+  scopes              String[]
+  fetchMode           FetchMode @default(manual)
+  needsReauth         Boolean   @default(false)
+  lastRefreshError    String?
+  connectedAt         DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  user     User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ownPosts OwnPost[]
+  daily    AccountDailyMetric[]
+}
+
+model ConceptProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  /// 誰に
+  target    String
+  /// 何を
+  what      String
+  /// 強み・実績
+  strengths String
+  /// オファー
+  offer     String?
+  /// 口調
+  tone      String
+  ngWords   String[]
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────── API 上限・キャッシュ ─────────────
+
+model ApiQuotaLog {
+  id        String   @id @default(cuid())
+  userId    String
+  /// keyword_search | profile_lookup | profile_posts | publish | reply
+  kind      String
+  count     Int      @default(1)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind, createdAt])
+}
+
+model ApiCache {
+  key       String   @id
+  userId    String
+  payload   Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ───────────── 機能A: 競合分析 ─────────────
+
+model CompetitorResearch {
+  id           String    @id @default(cuid())
+  userId       String
+  researchedOn DateTime  @default(now())
+  /// 競合の対象
+  targetDesc   String
+  keywords     String[]
+  mode         FetchMode
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accounts   CompetitorAccount[]
+  comparison CrossComparison?
+}
+
+model CompetitorAccount {
+  id                     String     @id @default(cuid())
+  researchId             String
+  username               String
+  profileUrl             String
+  followerCount          Int?
+  followerCountCheckedOn DateTime?
+  biography              String?
+  pinnedPostUrl          String?
+  /// profile_lookup の直近7日合計（likes_count など）
+  weeklyStats            Json?
+  /// 検索で見つかった投稿の件数（候補一覧の表示用）
+  hitCount               Int        @default(0)
+  selected               Boolean    @default(false)
+  source                 DataSource
+
+  research CompetitorResearch @relation(fields: [researchId], references: [id], onDelete: Cascade)
+  posts    CompetitorPost[]
+
+  @@unique([researchId, username])
+}
+
+model CompetitorPost {
+  id              String     @id @default(cuid())
+  accountId       String
+  postUrl         String
+  text            String
+  postedAt        DateTime?
+  likes           Int?
+  replies         Int?
+  /// 反応の数を確認した日
+  countsCheckedOn DateTime?
+  source          DataSource
+  /// 「反応が取れている投稿」として選んだか
+  isReference     Boolean    @default(false)
+  createdAt       DateTime   @default(now())
+
+  account  CompetitorAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  analysis PostAnalysis?
+}
+
+model PostAnalysis {
+  id               String       @id @default(cuid())
+  postId           String       @unique
+  hook             String
+  /// [{ step, role, device, text_excerpt }]
+  structure        Json
+  funnelPlacement  String
+  funnelCta        String
+  funnelLinkTarget String
+  funnelOffer      String
+  /// 実際に登録して中身を確認したか
+  funnelVerified   Boolean      @default(false)
+  insightFact      String
+  insightReason    String
+  insightIfMe      String
+  /// なぜ最後まで読んだか（ユーザー本人だけが書く）
+  whyReadToEnd     String?
+  pattern          PostPattern?
+  author           AuthorKind
+  /// 学習モードで並べて比べる「AIの見立て」
+  aiSnapshot       Json?
+  updatedAt        DateTime     @updatedAt
+
+  post CompetitorPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model CrossComparison {
+  id          String     @id @default(cuid())
+  researchId  String     @unique
+  /// [{ point, evidence: string[] }]
+  common      Json
+  differences Json
+  /// { pattern, reason, evidence: string[] }
+  borrow      Json
+  gaps        Json
+  author      AuthorKind
+  aiSnapshot  Json?
+  finalizedAt DateTime?
+  updatedAt   DateTime   @updatedAt
+
+  research CompetitorResearch @relation(fields: [researchId], references: [id], onDelete: Cascade)
+}
+
+// ───────────── 機能B: 投稿案・予約 ─────────────
+
+model PostDraft {
+  id               String      @id @default(cuid())
+  userId           String
+  /// 同じテーマから作った5件をまとめるID
+  batchId          String?
+  pattern          PostPattern
+  theme            String
+  hook             String
+  body             String
+  continuation     String[]
+  /// follow | reply | save | profile
+  ctaType          String
+  /// 小 | 中
+  ctaStrength      String
+  ctaText          String
+  emphasisNote     String?
+  /// 投稿前チェックの結果
+  checks           Json?
+  isMadeWithAi     Boolean     @default(false)
+  status           DraftStatus @default(draft)
+  sourceReportId   String?
+  sourceResearchId String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schedule ScheduledPost?
+
+  @@index([userId, status])
+  @@index([batchId])
+}
+
+model ScheduledPost {
+  id            String         @id @default(cuid())
+  draftId       String         @unique
+  userId        String
+  /// 予約日時（UTC）
+  runAt         DateTime
+  status        ScheduleStatus @default(scheduled)
+  attempts      Int            @default(0)
+  nextAttemptAt DateTime?
+  lockedAt      DateTime?
+  lastError     String?
+  /// rate_limit | token | permission | transient | validation
+  errorKind     String?
+  /// 作成済みのコンテナID [親, 続き1, ...]。再試行で同じIDを使い回す
+  containerIds  Json?
+  /// 公開後の media_id [親, 続き1, ...]
+  mediaIds      Json?
+  /// QStash のメッセージID（取り消しに使う）
+  queueMessageId String?
+  publishedAt   DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  draft PostDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+
+  @@index([status, runAt])
+  @@index([userId, runAt])
+}
+
+// ───────────── 機能C: 自分の投稿分析 ─────────────
+
+model OwnPost {
+  id            String       @id @default(cuid())
+  accountId     String
+  mediaId       String       @unique
+  text          String?
+  permalink     String?
+  mediaType     String?
+  postedAt      DateTime
+  pattern       PostPattern?
+  /// ai | user | schedule
+  patternSource String?
+  fromSchedule  Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+
+  account ThreadsAccount  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  metrics OwnPostMetric[]
+
+  @@index([accountId, postedAt])
+}
+
+model OwnPostMetric {
+  id         String   @id @default(cuid())
+  postId     String
+  capturedAt DateTime @default(now())
+  /// h1 | h24 | d7 | daily
+  checkpoint String?
+  views      Int      @default(0)
+  likes      Int      @default(0)
+  replies    Int      @default(0)
+  reposts    Int      @default(0)
+  quotes     Int      @default(0)
+  shares     Int      @default(0)
+
+  post OwnPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, capturedAt])
+}
+
+model AccountDailyMetric {
+  id             String   @id @default(cuid())
+  accountId      String
+  /// ユーザーのタイムゾーンでの日付
+  date           DateTime @db.Date
+  followersCount Int?
+  views          Int?
+  likes          Int?
+  replies        Int?
+  reposts        Int?
+  quotes         Int?
+  clicks         Int?
+  capturedAt     DateTime @default(now())
+
+  account ThreadsAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, date])
+}
+
+model ImprovementReport {
+  id           String   @id @default(cuid())
+  userId       String
+  periodStart  DateTime
+  periodEnd    DateTime
+  summary      String
+  /// wins, losses, improvements, next_week_plan, borrow_gap_review
+  content      Json
+  /// AIに渡した計算済みの数字（再現・監査用）
+  metricsInput Json
+  /// weekly | manual
+  trigger      String
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────── 共通 ─────────────
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  kind      String
+  message   String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model AiUsage {
+  id     String   @id @default(cuid())
+  userId String
+  date   DateTime @db.Date
+  count  Int      @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+/// Meta のデータ削除リクエスト（ユーザー削除後も確認ページのために残す）
+model DeletionRequest {
+  id               String   @id @default(cuid())
+  threadsUserId    String
+  confirmationCode String   @unique
+  /// received | completed
+  status           String
+  createdAt        DateTime @default(now())
+  completedAt      DateTime?
+}

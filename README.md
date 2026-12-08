@@ -1,36 +1,186 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Threads運用アシスタント
 
-## Getting Started
+個人事業主・小規模ビジネスのThreads運用者向けのWebアプリです。次の3つの機能を、1つのループとして回せるようにします。
 
-First, run the development server:
+- **A. 競合分析**: 反応が取れている投稿を集め、競合分析シートと同じ観点で分析し、横断比較まで行う
+- **B. 投稿案の作成と予約**: 「5つの投稿パターン」の投稿案をAIで作り、編集し、予約投稿する
+- **C. 自分の投稿分析**: 自分の投稿データを分析し、改善案を出す
+
+> データの取得には **公式 Threads API とユーザーの手入力だけ** を使います。非公式のスクレイピングは行いません。
+
+## 進み具合
+
+| # | 内容 | 状態 |
+|---|---|---|
+| M1 | 土台: DB、Threads OAuth、トークンの暗号化保存と自動更新、コンセプト設定 | ✅ |
+| M2 | 機能B: 5パターンの投稿案、チェック、予約、自動公開 | 未着手 |
+| M3 | 機能C: 過去投稿・インサイトの取り込み、分析画面、改善レポート | 未着手 |
+| M4 | 機能A: 手入力モードの競合分析、横断比較、CSV/xlsx書き出し | 未着手 |
+| M5 | 機能A: APIモード（キーワード検索・プロフィール取得） | 未着手 |
+| M6 | つなぎ込み、審査用の資料、E2Eテスト | 未着手 |
+
+設計の詳細は [`docs/implementation-plan.md`](docs/implementation-plan.md) にあります（公式ドキュメントとの差分もここに記載）。
+
+## 技術スタック
+
+Next.js 15（App Router）／ TypeScript ／ Tailwind CSS v4 ＋ shadcn/ui 方式のコンポーネント ／ PostgreSQL ＋ Prisma 6 ／ Upstash QStash（ジョブ）／ Anthropic Claude API ／ Vitest ＋ Playwright
+
+---
+
+## ローカルでの起動
+
+前提: Node.js 20 以上、PostgreSQL 16（または Docker）
+
+```bash
+npm install
+```
+
+```bash
+cp .env.example .env
+```
+
+`.env` の `TOKEN_ENC_KEY` と `SESSION_SECRET` に、それぞれ次のコマンドの出力を設定します。
+
+```bash
+openssl rand -base64 32
+```
+
+DBを起動します（Docker を使う場合）。
+
+```bash
+docker compose up -d db
+```
+
+```bash
+npm run db:migrate
+```
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+http://localhost:3000 を開きます。`THREADS_API_MODE="mock"` のままなら、Metaアプリなしでデモアカウントとしてログインできます。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### テスト
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+単体・結合テスト（Vitest）は、テスト用DB `threads_assistant_test` を使います（テストのたびにデータを空にするため、開発用DBとは分けています）。
 
-## Learn More
+```bash
+createdb threads_assistant_test
+```
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run db:test:prepare
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm test
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+E2Eテスト（Playwright）は、モックモードでアプリをビルド・起動して、PC とスマホの画面幅で実行します。
 
-## Deploy on Vercel
+```bash
+npm run test:e2e
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+テスト用DBの接続先は `TEST_DATABASE_URL` で変えられます。
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## Metaアプリの作り方
+
+1. https://developers.facebook.com/apps で **アプリを作成** → ユースケースで **「Threads APIにアクセス」** を選ぶ
+2. **ユースケース → Threads API → 権限** で、次の権限を追加する（下の表）
+3. **ユースケース → Threads API → 設定** で、次のURLを登録する
+   - **コールバックURL（OAuthリダイレクトURI）**: `https://<あなたのドメイン>/api/auth/threads/callback`（ローカルは `http://localhost:3000/api/auth/threads/callback`。末尾のスラッシュの有無まで `THREADS_REDIRECT_URI` と完全に一致させる）
+   - **認可解除コールバックURL**: `https://<あなたのドメイン>/api/meta/deauthorize`
+   - **データ削除リクエストURL**: `https://<あなたのドメイン>/api/meta/data-deletion`
+4. 同じ画面の **Threads App ID** と **Threads App secret** を、`.env` の `THREADS_APP_ID` と `THREADS_APP_SECRET` に設定する
+5. **アプリの役割 → 役割 → メンバーを追加 → Threadsテスター** で自分のThreadsアカウントを招待し、Threadsアプリの **設定 → アカウント → ウェブサイトのアクセス許可 → 招待** で承認する
+6. `.env` の `THREADS_API_MODE` を `"real"` にして起動し、「Threadsで連携」する
+
+> Meta のOAuthリダイレクトには HTTPS が必要な場合があります。ローカルで実機を試すときは、ngrok などで HTTPS のURLを用意し、`APP_URL` と `THREADS_REDIRECT_URI` をそのURLにしてください。
+
+### 必要な権限
+
+| 権限 | 使い道 | 審査前（テスター）でできること |
+|---|---|---|
+| `threads_basic` | すべてのAPIで必須。プロフィールの表示 | ○ |
+| `threads_content_publish` | 予約した投稿案の公開 | ○ テスターのアカウントだけ |
+| `threads_manage_insights` | 自分の投稿・アカウントの指標の取得 | ○ |
+| `threads_read_replies` | 自分の投稿への返信の取得（返信内容の分析） | ○ |
+| `threads_manage_replies` | 続き（スレッド形式）の投稿、返信の上限の確認 | ○ |
+| `threads_keyword_search` | キーワード検索（競合分析） | △ 自分の投稿しか検索できない |
+| `threads_profile_discovery` | 競合の公開プロフィールと投稿の取得 | △ Metaの公式アカウントだけ |
+
+審査で権限が通るまでは、競合分析を **manual（手入力）モード** で使います。
+
+## 環境変数
+
+| 変数 | 必須 | 説明 |
+|---|---|---|
+| `DATABASE_URL` | ○ | PostgreSQL の接続文字列（Neon は pooled 接続のURL） |
+| `APP_URL` | ○ | アプリの公開URL（リダイレクトやデータ削除の確認URLに使う） |
+| `THREADS_API_MODE` | ○ | `mock`（開発用）または `real` |
+| `THREADS_API_BASE` / `THREADS_API_VERSION` | | 既定値は `https://graph.threads.com` と `v1.0` |
+| `THREADS_AUTH_URL` | | 既定値は `https://threads.com/oauth/authorize` |
+| `THREADS_APP_ID` / `THREADS_APP_SECRET` | real で必須 | Metaアプリの Threads App ID と App secret |
+| `THREADS_REDIRECT_URI` | ○ | Metaに登録したコールバックURLと完全に一致させる |
+| `THREADS_SCOPES` | | 連携時にお願いする権限（カンマ区切り） |
+| `TOKEN_ENC_KEY` | ○ | アクセストークンを AES-256-GCM で暗号化する鍵（32バイト。base64 または 64文字の hex） |
+| `SESSION_SECRET` | ○ | セッションcookieの署名鍵（32文字以上） |
+| `CRON_SECRET` | | `/api/jobs/*` を手動で呼ぶときの Bearer トークン |
+| `QSTASH_TOKEN` / `QSTASH_CURRENT_SIGNING_KEY` / `QSTASH_NEXT_SIGNING_KEY` | 本番で必須 | Upstash QStash（ジョブの起動と署名の検証） |
+| `AI_PROVIDER` | | `mock`（開発用）または `anthropic` |
+| `AI_MODEL` | | 既定値は `claude-sonnet-5-5` |
+| `ANTHROPIC_API_KEY` | anthropic で必須 | Claude API のキー |
+
+> 鍵やトークンをコードやログに書かないでください。`TOKEN_ENC_KEY` を変えると、保存済みのトークンは読めなくなります（全員の再連携が必要になります）。
+
+## ジョブ
+
+| ジョブ | エンドポイント | 頻度 |
+|---|---|---|
+| トークンの自動更新 | `POST /api/jobs/refresh-tokens` | 1日1回 |
+| 予約投稿の公開 | M2で追加 | 予約時刻（QStash の遅延メッセージ）＋ 15分ごとの見回り |
+| 指標の取り込み | M3で追加 | 1日1回 ＋ 公開の1時間後・24時間後・7日後 |
+| 改善レポート | M3で追加 | 週1回 |
+
+ジョブは何度呼んでも結果が同じになるように作っています。認証には `Authorization: Bearer $CRON_SECRET` か、QStash の署名（`Upstash-Signature`）を使います。
+
+### 本番（Vercel ＋ Neon ＋ QStash）
+
+1. Neon でDBを作り、`DATABASE_URL` を設定 → `npm run db:deploy`
+2. Vercel にデプロイし、環境変数を設定
+3. Upstash のコンソールで、QStash のスケジュールを作る（例: `POST https://<ドメイン>/api/jobs/refresh-tokens`、cron `17 3 * * *`）
+
+## アプリ審査（App Review）の手順
+
+他人のアカウントで使う場合や、競合の公開投稿を検索する場合は、Metaの審査が必要です。
+
+1. `/privacy`（プライバシーポリシー）と `/terms`（利用規約）の雛形に、運営者情報を書き込んで公開する
+2. Metaアプリの **設定 → ベーシック** に、プライバシーポリシーURL・利用規約URL・アプリアイコン・カテゴリを登録する
+3. 認可解除コールバックURLとデータ削除リクエストURLが登録されていることを確認する
+4. [`docs/app-review.md`](docs/app-review.md) の手順で、権限ごとの画面録画を撮る
+5. **アプリレビュー → リクエスト** から、権限ごとに「使い道の説明」と「画面録画」を付けて申請する
+6. 承認されたら、アプリを **公開（ライブ）** にする。競合分析は、設定から `api` モードに切り替えられるようになる（M5）
+
+## セキュリティ
+
+- アクセストークンは AES-256-GCM で暗号化して保存します。画面・ログには出しません（APIのエラーメッセージもトークンを伏せて記録します）。
+- OAuth では `state` を使って CSRF を防ぎます。
+- 連携を解除するとトークンを削除します。Meta からのデータ削除リクエストは、署名を検証してから全データを削除し、確認コードを返します。
+
+## ディレクトリ
+
+```
+prisma/            DBスキーマとマイグレーション
+prompts/           AIのシステムプロンプト（M2以降）
+src/app/           画面とAPIルート
+src/lib/           ロジック（Threads API、暗号化、パターン定義、計算式など）
+src/server/        Server Actions
+tests/unit         単体テスト（Vitest）
+tests/integration  DBを使う結合テスト（Vitest）
+tests/e2e          E2Eテスト（Playwright）
+docs/              実装計画、審査の手順書
+```

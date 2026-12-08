@@ -1,26 +1,53 @@
 @import "tailwindcss";
 
+/* デザイントークン: 白背景 ＋ コーラルレッド（強調）＋ 水色（補助） */
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #1f2933;
+  --muted: #f6f7f9;
+  --muted-foreground: #6b7280;
+  --border: #e5e7eb;
+  --coral: #f2655a;
+  --coral-strong: #e04d42;
+  --coral-soft: #fdecea;
+  --sky: #4fb3e8;
+  --sky-soft: #e8f5fc;
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #dc2626;
+
+  /* 5つの投稿パターンの色 */
+  --pat-hook: #f2655a;
+  --pat-empathy: #f59e8b;
+  --pat-question: #4fb3e8;
+  --pat-howto: #2bb39a;
+  --pat-story: #9b7be0;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-coral: var(--coral);
+  --color-coral-strong: var(--coral-strong);
+  --color-coral-soft: var(--coral-soft);
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-pat-hook: var(--pat-hook);
+  --color-pat-empathy: var(--pat-empathy);
+  --color-pat-question: var(--pat-question);
+  --color-pat-howto: var(--pat-howto);
+  --color-pat-story: var(--pat-story);
+  --font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
 }
