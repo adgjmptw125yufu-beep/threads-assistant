@@ -259,6 +259,8 @@ model PostDraft {
   batchId          String?
   pattern          PostPattern
   theme            String
+  /// 作ったときの入力（テーマ・悩み・伝えたいこと等）。1パターンだけ作り直すときに使う
+  input            Json?
   hook             String
   body             String
   continuation     String[]

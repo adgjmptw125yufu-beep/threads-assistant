@@ -1,10 +1,11 @@
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { ja } from "date-fns/locale";
 
 export const DEFAULT_TZ = "Asia/Tokyo";
 
 /** UTC の Date をユーザーのタイムゾーンで表示する */
 export function formatTz(date: Date, tz: string = DEFAULT_TZ, fmt = "yyyy/MM/dd HH:mm"): string {
-  return formatInTimeZone(date, tz, fmt);
+  return formatInTimeZone(date, tz, fmt, { locale: ja });
 }
 
 /** ユーザーのタイムゾーンでの「YYYY-MM-DDTHH:mm」入力を UTC の Date に直す */

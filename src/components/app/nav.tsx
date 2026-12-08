@@ -8,8 +8,8 @@ import { cn } from "@/lib/utils";
 export const NAV_ITEMS = [
   { href: "/dashboard", label: "ホーム", icon: Home, ready: true },
   { href: "/research", label: "競合分析", icon: Search, ready: false },
-  { href: "/drafts/new", label: "投稿案", icon: PenSquare, ready: false },
-  { href: "/schedule", label: "予約", icon: CalendarClock, ready: false },
+  { href: "/drafts", label: "投稿案", icon: PenSquare, ready: true },
+  { href: "/schedule", label: "予約", icon: CalendarClock, ready: true },
   { href: "/insights", label: "分析", icon: BarChart3, ready: false },
   { href: "/reports", label: "改善レポート", icon: FileText, ready: false },
   { href: "/settings", label: "設定", icon: Settings, ready: true },

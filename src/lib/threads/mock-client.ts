@@ -1,6 +1,14 @@
 import { env } from "@/lib/env";
 import { ThreadsApiError } from "./errors";
-import type { LongLivedTokenResponse, ShortLivedTokenResponse, ThreadsClient, ThreadsProfile } from "./types";
+import type {
+  ContainerStatus,
+  CreateContainerInput,
+  LongLivedTokenResponse,
+  PublishingLimit,
+  ShortLivedTokenResponse,
+  ThreadsClient,
+  ThreadsProfile,
+} from "./types";
 
 /**
  * 開発・E2Eテスト用のモック。Metaアプリがなくても画面とロジックを動かせる。
@@ -16,6 +24,57 @@ export const MOCK_USER: ThreadsProfile = {
 };
 
 const SIXTY_DAYS = 60 * 24 * 60 * 60;
+
+/**
+ * モックの投稿ストア（同じプロセス内で共有）。
+ * 本文に次の目印を入れると、テスト用にエラーを起こせる:
+ *   [mock:transient]       公開時に毎回「一時的なエラー」
+ *   [mock:transient-once]  公開時に1回だけ「一時的なエラー」
+ *   [mock:token]           公開時に「トークン切れ」
+ *   [mock:invalid]         コンテナ作成時に「入力エラー」
+ *   [mock:in-progress]     コンテナが FINISHED にならない
+ */
+interface MockContainer {
+  id: string;
+  ownerId: string;
+  text: string;
+  replyToId?: string;
+  isMadeWithAi: boolean;
+  status: ContainerStatus;
+  mediaId?: string;
+}
+
+export interface MockPublished {
+  mediaId: string;
+  containerId: string;
+  text: string;
+  replyToId?: string;
+  isMadeWithAi: boolean;
+  publishedAt: Date;
+}
+
+interface MockStore {
+  seq: number;
+  containers: Map<string, MockContainer>;
+  published: MockPublished[];
+  failedOnce: Set<string>;
+  quotaTotal: number;
+}
+
+const g = globalThis as unknown as { __threadsMockStore?: MockStore };
+
+export function mockStore(): MockStore {
+  g.__threadsMockStore ??= { seq: 1, containers: new Map(), published: [], failedOnce: new Set(), quotaTotal: 250 };
+  return g.__threadsMockStore;
+}
+
+export function resetMockStore() {
+  g.__threadsMockStore = undefined;
+}
+
+function assertToken(token: string) {
+  if (!token.startsWith("mock-")) throw new ThreadsApiError("token", "Invalid OAuth access token", 400, 190);
+}
 
 export class MockThreadsClient implements ThreadsClient {
   readonly mode = "mock" as const;
@@ -54,5 +113,74 @@ export class MockThreadsClient implements ThreadsClient {
       throw new ThreadsApiError("token", "Invalid OAuth access token", 400, 190);
     }
     return { ...MOCK_USER };
+  }
+
+  async createTextContainer(token: string, threadsUserId: string, input: CreateContainerInput): Promise<{ id: string }> {
+    assertToken(token);
+    if (input.text.includes("[mock:invalid]")) {
+      throw new ThreadsApiError("validation", "Invalid parameter", 400, 100);
+    }
+    const store = mockStore();
+    if (input.replyToId && !store.published.some((p) => p.mediaId === input.replyToId)) {
+      throw new ThreadsApiError("validation", "reply_to_id does not exist", 400, 100);
+    }
+    const id = `c${Date.now()}${store.seq++}`;
+    store.containers.set(id, {
+      id,
+      ownerId: threadsUserId,
+      text: input.text,
+      replyToId: input.replyToId,
+      isMadeWithAi: !!input.isMadeWithAi,
+      status: input.text.includes("[mock:in-progress]") ? "IN_PROGRESS" : "FINISHED",
+    });
+    return { id };
+  }
+
+  async getContainerStatus(token: string, containerId: string): Promise<{ status: ContainerStatus; errorMessage?: string }> {
+    assertToken(token);
+    const c = mockStore().containers.get(containerId);
+    if (!c) throw new ThreadsApiError("validation", "Unknown container", 400, 100);
+    return { status: c.status };
+  }
+
+  async publishContainer(token: string, threadsUserId: string, creationId: string): Promise<{ id: string }> {
+    assertToken(token);
+    const store = mockStore();
+    const c = store.containers.get(creationId);
+    if (!c || c.ownerId !== threadsUserId) throw new ThreadsApiError("validation", "Unknown container", 400, 100);
+    // 公式と同じく、公開済みのコンテナは既存の投稿IDを返す（二重投稿にならない）
+    if (c.mediaId) return { id: c.mediaId };
+    if (c.text.includes("[mock:token]")) throw new ThreadsApiError("token", "Error validating access token", 400, 190);
+    if (c.text.includes("[mock:transient]")) throw new ThreadsApiError("transient", "An unexpected error has occurred", 500, 2);
+    if (c.text.includes("[mock:transient-once]") && !store.failedOnce.has(c.text)) {
+      store.failedOnce.add(c.text);
+      throw new ThreadsApiError("transient", "An unexpected error has occurred", 500, 2);
+    }
+    if (c.status !== "FINISHED") throw new ThreadsApiError("validation", "Media not ready", 400, 9007);
+    const usage = store.published.filter((p) => !p.replyToId && Date.now() - p.publishedAt.getTime() < 86_400_000).length;
+    if (!c.replyToId && usage >= store.quotaTotal) throw new ThreadsApiError("rate_limit", "Publishing limit reached", 400, 4);
+    c.mediaId = `m${Date.now()}${store.seq++}`;
+    c.status = "PUBLISHED";
+    store.published.push({
+      mediaId: c.mediaId,
+      containerId: c.id,
+      text: c.text,
+      replyToId: c.replyToId,
+      isMadeWithAi: c.isMadeWithAi,
+      publishedAt: new Date(),
+    });
+    return { id: c.mediaId };
+  }
+
+  async getPublishingLimit(token: string): Promise<PublishingLimit> {
+    assertToken(token);
+    const store = mockStore();
+    const recent = store.published.filter((p) => Date.now() - p.publishedAt.getTime() < 86_400_000);
+    return {
+      quotaUsage: recent.filter((p) => !p.replyToId).length,
+      quotaTotal: store.quotaTotal,
+      replyQuotaUsage: recent.filter((p) => p.replyToId).length,
+      replyQuotaTotal: 1000,
+    };
   }
 }

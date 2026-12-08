@@ -13,7 +13,7 @@
 | # | 内容 | 状態 |
 |---|---|---|
 | M1 | 土台: DB、Threads OAuth、トークンの暗号化保存と自動更新、コンセプト設定 | ✅ |
-| M2 | 機能B: 5パターンの投稿案、チェック、予約、自動公開 | 未着手 |
+| M2 | 機能B: 5パターンの投稿案、チェック、予約、自動公開 | ✅ 完了 |
 | M3 | 機能C: 過去投稿・インサイトの取り込み、分析画面、改善レポート | 未着手 |
 | M4 | 機能A: 手入力モードの競合分析、横断比較、CSV/xlsx書き出し | 未着手 |
 | M5 | 機能A: APIモード（キーワード検索・プロフィール取得） | 未着手 |
@@ -134,6 +134,9 @@ npm run test:e2e
 | `AI_PROVIDER` | | `mock`（開発用）または `anthropic` |
 | `AI_MODEL` | | 既定値は `claude-sonnet-5-5` |
 | `ANTHROPIC_API_KEY` | anthropic で必須 | Claude API のキー |
+| `RESEND_API_KEY` / `EMAIL_FROM` | | 予約投稿の失敗などをメールでも知らせる（任意。未設定なら画面のお知らせだけ） |
+
+AIの1日の利用回数の上限は、ユーザーごとに `User.aiDailyLimit`（既定値はDBの初期値）で決まります。
 
 > 鍵やトークンをコードやログに書かないでください。`TOKEN_ENC_KEY` を変えると、保存済みのトークンは読めなくなります（全員の再連携が必要になります）。
 
@@ -142,17 +145,34 @@ npm run test:e2e
 | ジョブ | エンドポイント | 頻度 |
 |---|---|---|
 | トークンの自動更新 | `POST /api/jobs/refresh-tokens` | 1日1回 |
-| 予約投稿の公開 | M2で追加 | 予約時刻（QStash の遅延メッセージ）＋ 15分ごとの見回り |
+| 予約投稿の公開 | `POST /api/jobs/publish` | 予約時刻（QStash の遅延メッセージ）＋ 15分ごとの見回り |
 | 指標の取り込み | M3で追加 | 1日1回 ＋ 公開の1時間後・24時間後・7日後 |
 | 改善レポート | M3で追加 | 週1回 |
 
-ジョブは何度呼んでも結果が同じになるように作っています。認証には `Authorization: Bearer $CRON_SECRET` か、QStash の署名（`Upstash-Signature`）を使います。
+ジョブは何度呼んでも結果が同じになるように作っています。予約投稿は、同時に2つのジョブが動いても1回だけ公開されます（DBの行ロック `FOR UPDATE SKIP LOCKED`）。公開の途中で止まっても、作成済みのコンテナと公開済みの投稿は作り直さず、続きから再開します。
+
+予約投稿の失敗時の動き:
+
+| エラー | 動き |
+|---|---|
+| 一時的なエラー（Threads側の500など） | 2分・5分・15分あけて最大3回まで再試行。それでもだめなら「失敗」にして通知 |
+| 投稿数の上限（24時間で250件） | 15分以上あけて再試行 |
+| トークン切れ・権限なし | すぐ「失敗」にして通知し、再連携を促す |
+| 本文の問題（500文字超えなど） | すぐ「失敗」にして通知 |
+| コンテナの準備中 | 回数に数えず、1分後にもう一度 |
+
+ローカルでは QStash の代わりに、`npm run jobs:dev` で1分ごとに公開ジョブを呼べます（`npm run dev` と別のターミナルで動かす）。1回だけ動かすときは `npm run jobs:publish`。
+
+認証には `Authorization: Bearer $CRON_SECRET` か、QStash の署名（`Upstash-Signature`）を使います。
 
 ### 本番（Vercel ＋ Neon ＋ QStash）
 
 1. Neon でDBを作り、`DATABASE_URL` を設定 → `npm run db:deploy`
 2. Vercel にデプロイし、環境変数を設定
-3. Upstash のコンソールで、QStash のスケジュールを作る（例: `POST https://<ドメイン>/api/jobs/refresh-tokens`、cron `17 3 * * *`）
+3. Upstash のコンソールで、QStash のスケジュールを2つ作る
+   - `POST https://<ドメイン>/api/jobs/refresh-tokens`、cron `17 3 * * *`（1日1回）
+   - `POST https://<ドメイン>/api/jobs/publish`、cron `*/15 * * * *`（15分ごとの見回り）
+4. 予約した時刻ちょうどの公開は、アプリが QStash に遅延メッセージを送って行います（`QSTASH_TOKEN` が必要）。見回りは、その取りこぼし対策です
 
 ## アプリ審査（App Review）の手順
 
@@ -175,7 +195,7 @@ npm run test:e2e
 
 ```
 prisma/            DBスキーマとマイグレーション
-prompts/           AIのシステムプロンプト（M2以降）
+prompts/           AIのシステムプロンプト（実行時に読み込む。Vercel では next.config.ts で同梱）
 src/app/           画面とAPIルート
 src/lib/           ロジック（Threads API、暗号化、パターン定義、計算式など）
 src/server/        Server Actions

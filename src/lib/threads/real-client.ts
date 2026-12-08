@@ -1,6 +1,14 @@
 import { env, threadsScopes } from "@/lib/env";
 import { classifyThreadsError, ThreadsApiError } from "./errors";
-import type { LongLivedTokenResponse, ShortLivedTokenResponse, ThreadsClient, ThreadsProfile } from "./types";
+import type {
+  ContainerStatus,
+  CreateContainerInput,
+  LongLivedTokenResponse,
+  PublishingLimit,
+  ShortLivedTokenResponse,
+  ThreadsClient,
+  ThreadsProfile,
+} from "./types";
 
 const PROFILE_FIELDS = "id,username,name,threads_profile_picture_url,threads_biography,is_verified";
 
@@ -85,5 +93,61 @@ export class RealThreadsClient implements ThreadsClient {
     url.searchParams.set("fields", PROFILE_FIELDS);
     url.searchParams.set("access_token", token);
     return this.request<ThreadsProfile>(url.toString());
+  }
+
+  async createTextContainer(token: string, threadsUserId: string, input: CreateContainerInput): Promise<{ id: string }> {
+    const form = new URLSearchParams({ media_type: "TEXT", text: input.text, access_token: token });
+    if (input.replyToId) form.set("reply_to_id", input.replyToId);
+    if (input.isMadeWithAi) form.set("is_made_with_ai", "true");
+    return this.request<{ id: string }>(`${this.base()}/${encodeURIComponent(threadsUserId)}/threads`, {
+      method: "POST",
+      body: form,
+    });
+  }
+
+  async getContainerStatus(token: string, containerId: string): Promise<{ status: ContainerStatus; errorMessage?: string }> {
+    const url = new URL(`${this.base()}/${encodeURIComponent(containerId)}`);
+    url.searchParams.set("fields", "id,status,error_message");
+    url.searchParams.set("access_token", token);
+    const r = await this.request<{ status: ContainerStatus; error_message?: string }>(url.toString());
+    return { status: r.status, errorMessage: r.error_message };
+  }
+
+  async publishContainer(token: string, threadsUserId: string, creationId: string): Promise<{ id: string }> {
+    const form = new URLSearchParams({ creation_id: creationId, access_token: token });
+    return this.request<{ id: string }>(`${this.base()}/${encodeURIComponent(threadsUserId)}/threads_publish`, {
+      method: "POST",
+      body: form,
+    });
+  }
+
+  async getPublishingLimit(token: string, threadsUserId: string): Promise<PublishingLimit> {
+    type Row = {
+      quota_usage?: number;
+      config?: { quota_total?: number };
+      reply_quota_usage?: number;
+      reply_config?: { quota_total?: number };
+    };
+    const fetchFields = async (fields: string) => {
+      const url = new URL(`${this.base()}/${encodeURIComponent(threadsUserId)}/threads_publishing_limit`);
+      url.searchParams.set("fields", fields);
+      url.searchParams.set("access_token", token);
+      const r = await this.request<{ data?: Row[] }>(url.toString());
+      return r.data?.[0] ?? {};
+    };
+    let row: Row;
+    try {
+      row = await fetchFields("quota_usage,config,reply_quota_usage,reply_config");
+    } catch (e) {
+      // 返信の枠は threads_manage_replies が必要。権限がなければ投稿の枠だけ見る
+      if (e instanceof ThreadsApiError && e.kind === "permission") row = await fetchFields("quota_usage,config");
+      else throw e;
+    }
+    return {
+      quotaUsage: row.quota_usage ?? 0,
+      quotaTotal: row.config?.quota_total ?? 250,
+      replyQuotaUsage: row.reply_quota_usage ?? null,
+      replyQuotaTotal: row.reply_config?.quota_total ?? null,
+    };
   }
 }

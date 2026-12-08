@@ -6,6 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PatternTable } from "@/components/pattern-pill";
+import { PatternPill } from "@/components/pattern-pill";
+import { ScheduleStatusBadge } from "@/components/app/status-badge";
+import { markNotificationsReadAction } from "@/server/draft-actions";
 import { CheckCircle2, Circle } from "lucide-react";
 
 export default async function DashboardPage() {
@@ -16,12 +19,23 @@ export default async function DashboardPage() {
     orderBy: { createdAt: "desc" },
     take: 5,
   });
+  const now = new Date();
+  const weekLater = new Date(now.getTime() + 7 * 86_400_000);
+  const upcoming = await prisma.scheduledPost.findMany({
+    where: { userId: user.id, OR: [{ status: { in: ["scheduled", "publishing"] }, runAt: { lt: weekLater } }, { status: "failed" }] },
+    orderBy: { runAt: "asc" },
+    take: 8,
+    include: { draft: { select: { id: true, pattern: true, hook: true } } },
+  });
+  const draftCount = await prisma.postDraft.count({ where: { userId: user.id } });
+  const scheduledCount = await prisma.scheduledPost.count({ where: { userId: user.id, status: { in: ["scheduled", "publishing", "published"] } } });
 
   const todos = [
     { done: !!account && !account.needsReauth, label: "Threadsアカウントを連携する", href: "/settings" },
     { done: !!user.concept, label: "発信コンセプトを設定する", href: "/onboarding/concept" },
     { done: false, label: "競合を5アカウント分析する（M4で追加）", href: null },
-    { done: false, label: "5パターンの投稿案を作って予約する（M2で追加）", href: null },
+    { done: draftCount > 0, label: "5パターンの投稿案を作る", href: "/drafts/new" },
+    { done: scheduledCount > 0, label: "投稿案を1つ予約する", href: "/drafts" },
   ];
 
   return (
@@ -65,7 +79,12 @@ export default async function DashboardPage() {
       {notifications.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>お知らせ</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle>お知らせ</CardTitle>
+              <form action={markNotificationsReadAction}>
+                <Button type="submit" size="sm" variant="ghost">すべて既読にする</Button>
+              </form>
+            </div>
           </CardHeader>
           <CardContent>
             <ul className="space-y-2 text-sm">
@@ -83,6 +102,34 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       )}
+
+      <Card data-testid="upcoming-card">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle>今週の予約</CardTitle>
+            <Link href="/schedule" className="text-sm text-coral hover:underline">カレンダーで見る</Link>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {upcoming.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+              <span>この先7日間の予約はありません。</span>
+              <Button asChild size="sm"><Link href="/drafts/new">投稿案を作る</Link></Button>
+            </div>
+          ) : (
+            <ul className="divide-y divide-border">
+              {upcoming.map((i) => (
+                <li key={i.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                  <span className="w-28 shrink-0 font-semibold tabular-nums">{formatTz(i.runAt, user.timezone, "M/d（EEE）HH:mm")}</span>
+                  <PatternPill pattern={i.draft.pattern} />
+                  <Link href={`/drafts/${i.draft.id}`} className="min-w-0 flex-1 truncate hover:underline">{i.draft.hook}</Link>
+                  <ScheduleStatusBadge status={i.status} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
