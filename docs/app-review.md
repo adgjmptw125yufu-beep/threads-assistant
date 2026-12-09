@@ -18,8 +18,8 @@
 | `threads_manage_insights` | `/insights`、`/insights/posts` | 「今すぐ取り込む」を押し、投稿ごとの表示回数・いいね・返信などと、フォロワー数の推移が出る | We show the user's own post and account insights so they can improve their posts. |
 | `threads_read_replies` | `/insights/posts`（返信の一覧は未実装。M6で録画前に追加） | 投稿の詳細で、返信の一覧と傾向が出る | We read replies to the user's own posts to summarize what readers responded to. |
 | `threads_manage_replies` | `/schedule`（M2） | 「続き」付きの投稿を予約 → 親投稿の公開後に、続きが返信として投稿される | We publish the continuation of a thread as a reply to the user's own post. |
-| `threads_keyword_search` | `/research/new` → 候補（M5） | キーワードを入力 → 公開投稿の検索結果から候補アカウントの一覧が出る | The user searches public posts by keyword to find competitor accounts for analysis. |
-| `threads_profile_discovery` | `/research/[id]/candidates`（M5） | 候補アカウントを選ぶ → 公開プロフィール（フォロワー数・自己紹介）と最近の投稿が出る | We look up public profiles and recent posts of competitor accounts the user selected. |
+| `threads_keyword_search` | `/settings`（取得モードをAPI）→ `/research/new` → `/research/[id]/candidates` | キーワードを入力 → 「候補を集める」→ 公開投稿の検索結果から候補アカウントの一覧が出る | The user searches public posts by keyword to find competitor accounts for analysis. |
+| `threads_profile_discovery` | `/research/[id]/candidates` → `/research/[id]` | 候補にフォロワー数・自己紹介が出る → 5つ選ぶ → 「最近の投稿を取得」で投稿が出る → 参考投稿に選ぶ | We look up public profiles and recent posts of competitor accounts the user selected. |
 
 ## データの扱いの説明（申請フォーム用）
 

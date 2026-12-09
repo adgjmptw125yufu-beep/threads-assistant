@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { destroySession, getSessionUserId } from "@/lib/auth/session";
 import { isValidTimeZone } from "@/lib/time";
 import { deleteAllUserData, revokeConnection } from "@/lib/account-deletion";
+import { hasApiScopes } from "@/lib/research/api-mode";
 
 async function uid() {
   const id = await getSessionUserId();
@@ -56,4 +57,21 @@ export async function deleteMyData(formData: FormData) {
   await deleteAllUserData(acc.threadsUserId);
   await destroySession();
   redirect("/login");
+}
+
+/**
+ * 競合分析の取得モード（仕様 3.3）。api は threads_keyword_search と threads_profile_discovery が
+ * 審査で承認されてから使う。承認されたかどうかは API から分からないため、本人が切り替える。
+ */
+export async function setFetchModeAction(formData: FormData) {
+  const userId = await uid();
+  const mode = formData.get("mode") === "api" ? "api" : "manual";
+  const acc = await prisma.threadsAccount.findUnique({ where: { userId } });
+  if (!acc) redirect("/settings?modeError=" + encodeURIComponent("Threadsアカウントを連携してください"));
+  if (mode === "api" && !hasApiScopes(acc.scopes)) {
+    redirect("/settings?modeError=" + encodeURIComponent("キーワード検索・プロフィール取得の権限がありません。再連携してから切り替えてください"));
+  }
+  await prisma.threadsAccount.update({ where: { id: acc.id }, data: { fetchMode: mode } });
+  revalidatePath("/", "layout");
+  redirect("/settings?modeSaved=1");
 }

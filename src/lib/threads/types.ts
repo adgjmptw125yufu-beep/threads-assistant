@@ -71,6 +71,40 @@ export interface UserInsights {
   clicks: number | null;
 }
 
+/** キーワード検索・公開プロフィールの投稿（owner は返らず username で判別する） */
+export interface PublicPost {
+  id: string;
+  text?: string;
+  media_type?: string;
+  permalink?: string;
+  timestamp?: string;
+  username?: string;
+  has_replies?: boolean;
+  is_quote_post?: boolean;
+  is_reply?: boolean;
+}
+
+/** GET /profile_lookup。likes_count などは「直近7日」の合計 */
+export interface PublicProfile {
+  username: string;
+  name?: string;
+  profile_picture_url?: string;
+  biography?: string;
+  is_verified?: boolean;
+  follower_count?: number;
+  likes_count?: number;
+  quotes_count?: number;
+  replies_count?: number;
+  reposts_count?: number;
+  views_count?: number;
+}
+
+export interface KeywordSearchOptions {
+  q: string;
+  searchType: "TOP" | "RECENT";
+  limit?: number;
+}
+
 /**
  * Threads API の操作をまとめたインターフェース。
  * 本番用（real）と開発・テスト用（mock）の実装を差し替えられるようにする。
@@ -108,4 +142,12 @@ export interface ThreadsClient {
   getUserInsights(token: string, threadsUserId: string, since: Date, until: Date): Promise<UserInsights>;
   /** 現在のフォロワー数（期間を指定できないため、毎日保存して推移を作る） */
   getFollowersCount(token: string, threadsUserId: string): Promise<number | null>;
+
+  // ── 競合分析のAPIモード（M5。threads_keyword_search / threads_profile_discovery の審査後） ──
+  /** キーワード検索（審査前は自分の投稿しか返らない。センシティブな語は空） */
+  keywordSearch(token: string, opts: KeywordSearchOptions): Promise<PublicPost[]>;
+  /** 公開プロフィール（フォロワー100人以上の公開アカウントのみ） */
+  profileLookup(token: string, username: string): Promise<PublicProfile>;
+  /** 公開プロフィールの最近の投稿 */
+  profilePosts(token: string, username: string, opts?: { limit?: number }): Promise<PublicPost[]>;
 }

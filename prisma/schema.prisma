@@ -155,15 +155,18 @@ model ApiCache {
 // ───────────── 機能A: 競合分析 ─────────────
 
 model CompetitorResearch {
-  id           String    @id @default(cuid())
-  userId       String
-  researchedOn DateTime  @default(now())
+  id                  String    @id @default(cuid())
+  userId              String
+  researchedOn        DateTime  @default(now())
   /// 競合の対象
-  targetDesc   String
-  keywords     String[]
-  mode         FetchMode
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  targetDesc          String
+  keywords            String[]
+  mode                FetchMode
+  /// APIモードで候補を集めた日時と結果のまとめ
+  candidatesFetchedAt DateTime?
+  searchSummary       Json?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   accounts   CompetitorAccount[]
@@ -183,6 +186,13 @@ model CompetitorAccount {
   weeklyStats            Json?
   /// 検索で見つかった投稿の件数（候補一覧の表示用）
   hitCount               Int        @default(0)
+  /// 検索で見つかった投稿の一部 [{ id, text, permalink, timestamp }]（APIモード）
+  searchHits             Json?
+  /// profile_lookup で取れなかった理由（フォロワー100人未満・非公開など）
+  lookupError            String?
+  /// profile_posts で取った最近の投稿 [{ id, text, permalink, timestamp }]（APIモード）
+  recentPosts            Json?
+  recentPostsFetchedAt   DateTime?
   selected               Boolean    @default(false)
   source                 DataSource
   createdAt              DateTime   @default(now())
@@ -292,27 +302,27 @@ model PostDraft {
 }
 
 model ScheduledPost {
-  id            String         @id @default(cuid())
-  draftId       String         @unique
-  userId        String
+  id             String         @id @default(cuid())
+  draftId        String         @unique
+  userId         String
   /// 予約日時（UTC）
-  runAt         DateTime
-  status        ScheduleStatus @default(scheduled)
-  attempts      Int            @default(0)
-  nextAttemptAt DateTime?
-  lockedAt      DateTime?
-  lastError     String?
+  runAt          DateTime
+  status         ScheduleStatus @default(scheduled)
+  attempts       Int            @default(0)
+  nextAttemptAt  DateTime?
+  lockedAt       DateTime?
+  lastError      String?
   /// rate_limit | token | permission | transient | validation
-  errorKind     String?
+  errorKind      String?
   /// 作成済みのコンテナID [親, 続き1, ...]。再試行で同じIDを使い回す
-  containerIds  Json?
+  containerIds   Json?
   /// 公開後の media_id [親, 続き1, ...]
-  mediaIds      Json?
+  mediaIds       Json?
   /// QStash のメッセージID（取り消しに使う）
   queueMessageId String?
-  publishedAt   DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  publishedAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
   draft PostDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
 
@@ -428,11 +438,11 @@ model AiUsage {
 
 /// Meta のデータ削除リクエスト（ユーザー削除後も確認ページのために残す）
 model DeletionRequest {
-  id               String   @id @default(cuid())
+  id               String    @id @default(cuid())
   threadsUserId    String
-  confirmationCode String   @unique
+  confirmationCode String    @unique
   /// received | completed
   status           String
-  createdAt        DateTime @default(now())
+  createdAt        DateTime  @default(now())
   completedAt      DateTime?
 }

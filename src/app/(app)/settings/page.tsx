@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { formatTz } from "@/lib/time";
-import { deleteMyData, disconnectAccount } from "@/server/settings-actions";
+import { deleteMyData, disconnectAccount, setFetchModeAction } from "@/server/settings-actions";
+import { hasApiScopes } from "@/lib/research/api-mode";
 import { PreferencesForm } from "@/components/app/preferences-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ disconnected?: string; deleteError?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ disconnected?: string; deleteError?: string; modeSaved?: string; modeError?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const acc = user.account;
@@ -51,6 +52,43 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </div>
         </CardContent>
       </Card>
+
+      {acc && (
+        <Card data-testid="fetch-mode">
+          <CardHeader>
+            <CardTitle>競合分析の取得モード</CardTitle>
+            <CardDescription>
+              Metaの審査で「キーワード検索（threads_keyword_search）」と「公開プロフィールの取得（threads_profile_discovery）」が承認されたら、APIモードに切り替えます。
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            {sp.modeSaved && <p className="text-success" role="status">取得モードを保存しました。</p>}
+            {sp.modeError && <p className="text-danger" role="alert">{sp.modeError}</p>}
+            <form action={setFetchModeAction} className="space-y-2">
+              <label className="flex items-start gap-2">
+                <input type="radio" name="mode" value="manual" defaultChecked={acc.fetchMode === "manual"} className="mt-1 accent-[var(--coral)]" />
+                <span>
+                  <span className="font-medium">手入力（manual）</span>
+                  <span className="block text-xs text-muted-foreground">審査前、またはAPIの上限に達したとき。投稿URL・本文・反応の数を自分で入力します</span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2">
+                <input type="radio" name="mode" value="api" defaultChecked={acc.fetchMode === "api"} disabled={!hasApiScopes(acc.scopes)} className="mt-1 accent-[var(--coral)]" />
+                <span>
+                  <span className="font-medium">API（api）</span>
+                  <span className="block text-xs text-muted-foreground">
+                    キーワードから候補アカウントを自動で集め、公開プロフィールと最近の投稿を取得します。反応の数（いいね・返信）は公式APIで取れないため、APIモードでも手入力です。審査前に切り替えると、検索で自分の投稿しか出てきません
+                  </span>
+                  {!hasApiScopes(acc.scopes) && <span className="block text-xs text-danger">権限がありません。再連携してください</span>}
+                </span>
+              </label>
+              <Button type="submit" size="sm" data-testid="save-fetch-mode">
+                取得モードを保存
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

@@ -113,3 +113,22 @@ export function SheetExample() {
     </details>
   );
 }
+
+/** APIの残り回数（直近24時間）。上限に近いときは注意の色にする */
+export function QuotaMeter({ quota }: { quota: { kind: string; label: string; used: number; limit: number; remaining: number; low: boolean }[] }) {
+  return (
+    <ul className="grid gap-2 sm:grid-cols-3" data-testid="quota-meter">
+      {quota.map((q) => (
+        <li key={q.kind} className="rounded-xl border border-border bg-white px-3 py-2" data-kind={q.kind}>
+          <p className="text-xs text-muted-foreground">{q.label}の残り（24時間）</p>
+          <p className={cn("text-sm font-semibold tabular-nums", q.low && "text-warning")}>
+            {q.remaining.toLocaleString()} <span className="text-xs font-normal text-muted-foreground">/ {q.limit.toLocaleString()}回</span>
+          </p>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+            <div className={cn("h-full rounded-full", q.low ? "bg-warning" : "bg-sky")} style={{ width: `${Math.max(0, Math.min(100, (q.remaining / q.limit) * 100))}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}

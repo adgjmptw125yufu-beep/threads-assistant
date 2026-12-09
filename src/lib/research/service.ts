@@ -34,7 +34,9 @@ export async function loadResearch(userId: string, researchId: string) {
   const r = await prisma.competitorResearch.findFirst({
     where: { id: researchId, userId },
     include: {
+      // 分析の対象は「選んだ」アカウントだけ（APIモードの候補は selected=false のまま残る）
       accounts: {
+        where: { selected: true },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         include: { posts: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { analysis: true } } },
       },
@@ -94,8 +96,10 @@ export function parseKeywords(raw: string): string[] {
 }
 
 export async function createResearch(userId: string, input: { targetDesc: string; keywords: string[] }): Promise<string> {
+  // 取得モードは連携アカウントの設定に合わせる（審査後に設定画面で api に切り替える）
+  const account = await prisma.threadsAccount.findUnique({ where: { userId }, select: { fetchMode: true } });
   const r = await prisma.competitorResearch.create({
-    data: { userId, targetDesc: input.targetDesc, keywords: input.keywords, mode: "manual" },
+    data: { userId, targetDesc: input.targetDesc, keywords: input.keywords, mode: account?.fetchMode ?? "manual" },
   });
   return r.id;
 }
@@ -134,6 +138,20 @@ export async function addAccount(userId: string, researchId: string, input: Acco
   if (r.accounts.length >= MAX_ACCOUNTS) throw new ResearchError(`1回の競合分析で追加できるのは${MAX_ACCOUNTS}アカウントまでです`);
   if (r.accounts.some((a) => a.username === username)) throw new ResearchError(`@${username} はすでに追加されています`);
   const { timezone } = await userTz(userId);
+  // APIモードの候補にいるアカウントなら、それを選んだことにする（入力した値で上書き）
+  const candidate = await prisma.competitorAccount.findUnique({ where: { researchId_username: { researchId, username } } });
+  if (candidate) {
+    await prisma.competitorAccount.update({
+      where: { id: candidate.id },
+      data: {
+        selected: true,
+        ...(input.followerCount != null ? { followerCount: input.followerCount, followerCountCheckedOn: dateOrToday(input.followerCountCheckedOn, timezone) } : {}),
+        ...(input.biography ? { biography: input.biography } : {}),
+        ...(input.pinnedPostUrl ? { pinnedPostUrl: checkPinned(input.pinnedPostUrl, username) } : {}),
+      },
+    });
+    return candidate.id;
+  }
   const acc = await prisma.competitorAccount.create({
     data: {
       researchId,
@@ -175,6 +193,14 @@ export async function updateAccount(userId: string, accountId: string, input: Om
 
 export async function deleteAccount(userId: string, accountId: string) {
   const acc = await ownedAccount(userId, accountId);
+  if (acc.source === "api") {
+    // APIモードの候補は消さずに「選ばない」に戻す（もう一度選び直せるように）。参考投稿と分析は消す
+    await prisma.$transaction([
+      prisma.competitorPost.deleteMany({ where: { accountId: acc.id } }),
+      prisma.competitorAccount.update({ where: { id: acc.id }, data: { selected: false } }),
+    ]);
+    return acc.researchId;
+  }
   await prisma.competitorAccount.delete({ where: { id: acc.id } });
   return acc.researchId;
 }

@@ -25,6 +25,7 @@ import {
   updatePost,
   updateResearch,
 } from "@/lib/research/service";
+import { collectCandidates, fetchRecentPosts, pickPost, selectCandidates } from "@/lib/research/api-mode";
 
 async function uid() {
   const id = await getSessionUserId();
@@ -402,4 +403,74 @@ export async function compareComparisonAction(fd: FormData) {
   }
   refresh(researchId);
   redirect(withParam(back, "msg", "AIの見立てを作りました。自分の横断比較と見比べてみてください"));
+}
+
+/* ---------- APIモード（M5） ---------- */
+
+export async function collectCandidatesAction(fd: FormData) {
+  const userId = await uid();
+  const researchId = String(fd.get("researchId") ?? "");
+  const back = `/research/${researchId}/candidates`;
+  let msg: string;
+  try {
+    const r = await collectCandidates(userId, researchId);
+    const parts = [`${r.candidates}アカウントの候補が見つかりました（検索${r.queries}回のうち${r.fromCache}回はキャッシュを使用）`];
+    if (r.ownOnly) parts.push("自分の投稿しか見つかりませんでした。Metaの審査で threads_keyword_search が承認されるまでは、自分の投稿しか検索できません");
+    if (r.emptyKeywords.length) parts.push(`0件のキーワード: ${r.emptyKeywords.join("、")}（言葉を短くするか、別の言い方を試してください）`);
+    if (r.stoppedReason) parts.push(`途中で止まりました: ${r.stoppedReason}`);
+    msg = parts.join("\n");
+  } catch (e) {
+    redirect(withParam(back, "error", errorText(e)));
+  }
+  refresh(researchId);
+  revalidatePath(back);
+  redirect(withParam(back, "msg", msg));
+}
+
+export async function selectCandidatesAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  const userId = await uid();
+  const researchId = String(fd.get("researchId") ?? "");
+  const ids = fd.getAll("accountId").map(String);
+  let total: number;
+  try {
+    total = await selectCandidates(userId, researchId, ids);
+  } catch (e) {
+    return { error: errorText(e) };
+  }
+  refresh(researchId);
+  redirect(`/research/${researchId}?msg=${encodeURIComponent(`${total}アカウントを選びました。アカウントごとに最近の投稿を取得して、参考投稿を選んでください`)}`);
+}
+
+export async function fetchRecentPostsAction(fd: FormData) {
+  const userId = await uid();
+  const researchId = String(fd.get("researchId") ?? "");
+  const back = safeBack(fd.get("back"), `/research/${researchId}`);
+  let n: number;
+  try {
+    n = await fetchRecentPosts(userId, String(fd.get("accountId") ?? ""));
+  } catch (e) {
+    redirect(withParam(back, "error", errorText(e)));
+  }
+  refresh(researchId);
+  redirect(withParam(back, "msg", `最近の投稿を${n}件取得しました。反応が取れている投稿を選び、いいね数・返信数を入力してください`));
+}
+
+const pickSchema = z.object({
+  hitId: z.string().min(1),
+  likes: reqInt("いいね数"),
+  replies: reqInt("返信数"),
+  countsCheckedOn: optDate,
+});
+
+export async function pickPostAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  const userId = await uid();
+  const parsed = pickSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message, values: keep(fd) };
+  try {
+    await pickPost(userId, String(fd.get("accountId") ?? ""), parsed.data);
+  } catch (e) {
+    return { error: errorText(e), values: keep(fd) };
+  }
+  refresh(String(fd.get("researchId") ?? ""));
+  return { ok: "参考投稿にしました" };
 }

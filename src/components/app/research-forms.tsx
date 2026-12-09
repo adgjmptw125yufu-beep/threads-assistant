@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import {
   addAccountAction,
   addPostAction,
   createResearchAction,
+  pickPostAction,
+  selectCandidatesAction,
   updateAccountAction,
   updatePostAction,
   updateResearchAction,
@@ -189,6 +191,141 @@ export function PostForm({ researchId, accountId, username, initial }: { researc
         </Button>
         <Message state={state} />
       </div>
+    </form>
+  );
+}
+
+/* ---------- APIモード: 候補を選ぶ・取った投稿を参考投稿にする ---------- */
+
+export interface CandidateView {
+  id: string;
+  username: string;
+  profileUrl: string;
+  name: string | null;
+  followerCount: number | null;
+  biography: string | null;
+  hitCount: number;
+  lookupError: string | null;
+  weekly: { likes: number | null; replies: number | null; views: number | null } | null;
+  hooks: string[];
+  selected: boolean;
+  locked: boolean;
+}
+
+export function CandidatePicker({ researchId, candidates, manualCount }: { researchId: string; candidates: CandidateView[]; manualCount: number }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(selectCandidatesAction, {});
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set(candidates.filter((c) => c.selected).map((c) => c.id)));
+  const total = chosen.size + manualCount;
+  const toggle = (id: string, on: boolean) =>
+    setChosen((s) => {
+      const n = new Set(s);
+      if (on) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        startTransition(() => action(fd));
+      }}
+    >
+      <input type="hidden" name="researchId" value={researchId} />
+      <ul className="grid gap-3 md:grid-cols-2" data-testid="candidate-list">
+        {candidates.map((c) => (
+          <li key={c.id}>
+            <label
+              className={`flex h-full gap-3 rounded-2xl border bg-white p-4 text-sm ${chosen.has(c.id) ? "border-coral/60 ring-1 ring-coral/40" : "border-border"}`}
+              data-testid="candidate"
+              data-username={c.username}
+            >
+              <input
+                type="checkbox"
+                name="accountId"
+                value={c.id}
+                checked={chosen.has(c.id)}
+                onChange={(e) => toggle(c.id, e.target.checked)}
+                disabled={c.locked}
+                className="mt-1 h-4 w-4 shrink-0 accent-[var(--coral)]"
+                aria-label={`@${c.username} を分析する`}
+              />
+              <span className="min-w-0 flex-1 space-y-1">
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-semibold">@{c.username}</span>
+                  {c.name && <span className="text-xs text-muted-foreground">{c.name}</span>}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  検索で見つかった投稿 {c.hitCount}件 ・{" "}
+                  {c.followerCount != null ? `フォロワー ${c.followerCount.toLocaleString()}人` : c.lookupError ? <span className="text-warning">{c.lookupError}</span> : "プロフィール未取得"}
+                </span>
+                {c.weekly && (
+                  <span className="block text-xs text-muted-foreground">
+                    直近7日の合計: いいね{c.weekly.likes?.toLocaleString() ?? "—"}・返信{c.weekly.replies?.toLocaleString() ?? "—"}・表示{c.weekly.views?.toLocaleString() ?? "—"}
+                  </span>
+                )}
+                {c.biography && <span className="line-clamp-2 block text-xs">{c.biography}</span>}
+                {c.hooks.length > 0 && (
+                  <span className="block space-y-0.5 border-l-2 border-sky/50 pl-2 text-xs text-muted-foreground">
+                    {c.hooks.map((h) => (
+                      <span key={h} className="line-clamp-1 block">
+                        {h}
+                      </span>
+                    ))}
+                  </span>
+                )}
+                {c.locked && <span className="block text-xs text-muted-foreground">参考投稿があるため外せません</span>}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="sticky bottom-16 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-white/95 p-3 backdrop-blur md:bottom-0">
+        <span className="text-sm" data-testid="chosen-count">
+          {total}アカウント選択中{manualCount ? `（手入力の${manualCount}つを含む）` : ""}
+          {total < 5 && <span className="ml-1 text-warning">あと{5 - total}つ選んでください</span>}
+        </span>
+        <Button type="submit" disabled={pending || total < 5} data-testid="select-candidates">
+          {pending ? "保存中…" : "選んだアカウントで進む"}
+        </Button>
+        <Message state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function PickPostForm({ researchId, accountId, hitId }: { researchId: string; accountId: string; hitId: string }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(pickPostAction, {});
+  const v = (k: string) => state.values?.[k] ?? "";
+  if (state.ok) {
+    return (
+      <p className="text-xs text-success" role="status">
+        {state.ok}
+      </p>
+    );
+  }
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2" data-testid="pick-form">
+      <input type="hidden" name="researchId" value={researchId} />
+      <input type="hidden" name="accountId" value={accountId} />
+      <input type="hidden" name="hitId" value={hitId} />
+      <div className="w-24 space-y-1">
+        <Label htmlFor={`pick-${hitId}-likes`} className="text-xs">
+          いいね数
+        </Label>
+        <Input id={`pick-${hitId}-likes`} name="likes" inputMode="numeric" defaultValue={v("likes")} className="h-8" required />
+      </div>
+      <div className="w-24 space-y-1">
+        <Label htmlFor={`pick-${hitId}-replies`} className="text-xs">
+          返信数
+        </Label>
+        <Input id={`pick-${hitId}-replies`} name="replies" inputMode="numeric" defaultValue={v("replies")} className="h-8" required />
+      </div>
+      <Button type="submit" size="sm" variant="secondary" disabled={pending} data-testid="pick-post">
+        参考投稿にする
+      </Button>
+      <Message state={state} />
     </form>
   );
 }

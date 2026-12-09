@@ -3,8 +3,11 @@ import { ThreadsApiError } from "./errors";
 import type {
   ContainerStatus,
   CreateContainerInput,
+  KeywordSearchOptions,
   LongLivedTokenResponse,
   PostInsights,
+  PublicPost,
+  PublicProfile,
   PublishingLimit,
   ShortLivedTokenResponse,
   ThreadsClient,
@@ -13,6 +16,7 @@ import type {
   UserInsights,
 } from "./types";
 import { buildMockHistory, mockInsightsFor, type MockHistoryPost } from "./mock-history";
+import { mockFindCompetitor, mockProfilePosts, mockSearch } from "./mock-competitors";
 
 /**
  * 開発・E2Eテスト用のモック。Metaアプリがなくても画面とロジックを動かせる。
@@ -37,6 +41,10 @@ const SIXTY_DAYS = 60 * 24 * 60 * 60;
  *   [mock:token]           公開時に「トークン切れ」
  *   [mock:invalid]         コンテナ作成時に「入力エラー」
  *   [mock:in-progress]     コンテナが FINISHED にならない
+ * キーワード検索の目印:
+ *   NGワード               センシティブな語として空の結果（公式の動き）
+ *   [mock:own]             審査前のように、自分の投稿だけが返る
+ *   [mock:ratelimit]       上限超えのエラー
  */
 interface MockContainer {
   id: string;
@@ -68,6 +76,8 @@ interface MockStore {
   anchor: number;
   /** テストで時間を進めるときに使う（未設定なら Date.now()） */
   now?: number;
+  /** 競合分析APIの呼び出し回数（テストでキャッシュの効き目を確かめる） */
+  calls: { keyword_search: number; profile_lookup: number; profile_posts: number };
 }
 
 const g = globalThis as unknown as { __threadsMockStore?: MockStore };
@@ -75,7 +85,16 @@ const g = globalThis as unknown as { __threadsMockStore?: MockStore };
 export function mockStore(): MockStore {
   if (!g.__threadsMockStore) {
     const anchor = Date.now();
-    g.__threadsMockStore = { seq: 1, containers: new Map(), published: [], failedOnce: new Set(), quotaTotal: 250, history: buildMockHistory(anchor), anchor };
+    g.__threadsMockStore = {
+      seq: 1,
+      containers: new Map(),
+      published: [],
+      failedOnce: new Set(),
+      quotaTotal: 250,
+      history: buildMockHistory(anchor),
+      anchor,
+      calls: { keyword_search: 0, profile_lookup: 0, profile_posts: 0 },
+    };
   }
   return g.__threadsMockStore;
 }
@@ -252,5 +271,35 @@ export class MockThreadsClient implements ThreadsClient {
     // 60日前に1,000人。1日あたり約4人ずつ増え、公開した投稿1件につき3人増える
     const days = (now - (store.anchor - 60 * 86_400_000)) / 86_400_000;
     return Math.round(1000 + days * 4 + store.published.filter((p) => !p.replyToId).length * 3);
+  }
+
+  async keywordSearch(token: string, opts: KeywordSearchOptions): Promise<PublicPost[]> {
+    assertToken(token);
+    const store = mockStore();
+    store.calls.keyword_search++;
+    if (opts.q.includes("[mock:ratelimit]")) throw new ThreadsApiError("rate_limit", "Application request limit reached", 400, 4);
+    if (opts.q.includes("NGワード")) return [];
+    if (opts.q.includes("[mock:own]")) {
+      return store.history.slice(0, 5).map((p) => ({ id: p.id, text: p.text, media_type: "TEXT_POST", permalink: `https://www.threads.com/@${MOCK_USER.username}/post/${p.id}`, timestamp: p.postedAt.toISOString(), username: MOCK_USER.username }));
+    }
+    return mockSearch(opts.q, opts.searchType, Math.min(opts.limit ?? 25, 100), store.anchor);
+  }
+
+  async profileLookup(token: string, username: string): Promise<PublicProfile> {
+    assertToken(token);
+    mockStore().calls.profile_lookup++;
+    const c = mockFindCompetitor(username);
+    // 公式: フォロワー100人以上の公開プロフィールだけ
+    if (!c || (c.profile.follower_count ?? 0) < 100) throw new ThreadsApiError("validation", "The requested user could not be found", 400, 100, 2207013);
+    return { ...c.profile };
+  }
+
+  async profilePosts(token: string, username: string, opts: { limit?: number } = {}): Promise<PublicPost[]> {
+    assertToken(token);
+    const store = mockStore();
+    store.calls.profile_posts++;
+    const c = mockFindCompetitor(username);
+    if (!c || (c.profile.follower_count ?? 0) < 100) throw new ThreadsApiError("validation", "The requested user could not be found", 400, 100, 2207013);
+    return mockProfilePosts(username, Math.min(opts.limit ?? 25, 100), store.anchor);
   }
 }

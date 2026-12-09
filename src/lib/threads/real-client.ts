@@ -3,8 +3,11 @@ import { classifyThreadsError, ThreadsApiError } from "./errors";
 import type {
   ContainerStatus,
   CreateContainerInput,
+  KeywordSearchOptions,
   LongLivedTokenResponse,
   PostInsights,
+  PublicPost,
+  PublicProfile,
   PublishingLimit,
   ShortLivedTokenResponse,
   ThreadsClient,
@@ -26,6 +29,9 @@ function metricValue(row: InsightRow | undefined): number | null {
   if (row.values) return row.values.reduce((s, v) => s + (v.value ?? 0), 0);
   return null;
 }
+
+const PUBLIC_POST_FIELDS = "id,text,media_type,permalink,timestamp,username,has_replies,is_quote_post,is_reply";
+const PUBLIC_PROFILE_FIELDS = "username,name,profile_picture_url,biography,is_verified,follower_count,likes_count,quotes_count,replies_count,reposts_count,views_count";
 
 const PROFILE_FIELDS = "id,username,name,threads_profile_picture_url,threads_biography,is_verified";
 
@@ -211,5 +217,35 @@ export class RealThreadsClient implements ThreadsClient {
     url.searchParams.set("access_token", token);
     const r = await this.request<{ data?: InsightRow[] }>(url.toString());
     return metricValue(r.data?.find((d) => d.name === "followers_count"));
+  }
+
+  async keywordSearch(token: string, opts: KeywordSearchOptions): Promise<PublicPost[]> {
+    const url = new URL(`${this.base()}/keyword_search`);
+    url.searchParams.set("q", opts.q);
+    url.searchParams.set("search_type", opts.searchType);
+    url.searchParams.set("search_mode", "KEYWORD");
+    url.searchParams.set("fields", PUBLIC_POST_FIELDS);
+    url.searchParams.set("limit", String(Math.min(opts.limit ?? 100, 100)));
+    url.searchParams.set("access_token", token);
+    const r = await this.request<{ data?: PublicPost[] }>(url.toString());
+    return r.data ?? [];
+  }
+
+  async profileLookup(token: string, username: string): Promise<PublicProfile> {
+    const url = new URL(`${this.base()}/profile_lookup`);
+    url.searchParams.set("username", username);
+    url.searchParams.set("fields", PUBLIC_PROFILE_FIELDS);
+    url.searchParams.set("access_token", token);
+    return this.request<PublicProfile>(url.toString());
+  }
+
+  async profilePosts(token: string, username: string, opts: { limit?: number } = {}): Promise<PublicPost[]> {
+    const url = new URL(`${this.base()}/profile_posts`);
+    url.searchParams.set("username", username);
+    url.searchParams.set("fields", PUBLIC_POST_FIELDS);
+    url.searchParams.set("limit", String(Math.min(opts.limit ?? 25, 100)));
+    url.searchParams.set("access_token", token);
+    const r = await this.request<{ data?: PublicPost[] }>(url.toString());
+    return r.data ?? [];
   }
 }
