@@ -56,3 +56,23 @@ export const ReportOutputSchema = z.object({
   ),
 });
 export type ReportOutput = z.infer<typeof ReportOutputSchema>;
+
+/** 8.1 投稿の構成分析（機能A） */
+export const PostAnalysisOutputSchema = z.object({
+  hook: z.string(),
+  structure: z.array(z.object({ step: z.number(), role: z.string(), device: z.string(), text_excerpt: z.string() })),
+  funnel: z.object({ placement: z.string(), cta: z.string(), link_target: z.string(), offer: z.string() }),
+  insight_draft: z.object({ fact: z.string(), reason: z.string(), if_me: z.string() }),
+  pattern: PatternEnum,
+});
+export type PostAnalysisOutput = z.infer<typeof PostAnalysisOutputSchema>;
+
+/** 8.2 横断比較（機能A）。evidence は「@アカウント名 投稿URL」 */
+const ComparisonPoint = z.object({ point: z.string(), evidence: z.array(z.string()) });
+export const CrossComparisonOutputSchema = z.object({
+  common: z.array(ComparisonPoint),
+  differences: z.array(ComparisonPoint),
+  borrow: z.object({ pattern: z.string(), reason: z.string(), evidence: z.array(z.string()) }),
+  gaps: z.array(ComparisonPoint),
+});
+export type CrossComparisonOutput = z.infer<typeof CrossComparisonOutputSchema>;

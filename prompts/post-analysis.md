@@ -9,11 +9,16 @@
 分析者のコンセプト: {{concept_profile}}
 反応の数（ユーザー入力）: いいね {{likes}}、返信 {{replies}}
 
-# アカウント
+# アカウント（プロフィール文・固定投稿・フォロワー数。ユーザーが入力したもの）
 {{account}}
 
 # 投稿
 {{post}}
+
+書き方の補足:
+- structure の role は「フック」「共感」「具体策・価値」「ハードル下げ」「行動案内」などの短い名前、device は「何のための文か・なぜ効くか」を1文で書く
+- text_excerpt は、その段の本文からの短い抜き出し（30文字まで）
+- 反応の数の多さを理由にするときは、フォロワー数とくらべて書く
 
 出力は次のJSONのみ:
 { "hook": string, "structure": [{ "step": number, "role": string, "device": string, "text_excerpt": string }],

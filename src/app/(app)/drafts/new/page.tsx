@@ -12,7 +12,7 @@ import { PatternTable } from "@/components/pattern-pill";
 
 export const maxDuration = 120;
 
-export default async function NewDraftPage({ searchParams }: { searchParams: Promise<{ reportId?: string; focus?: string; plan?: string }> }) {
+export default async function NewDraftPage({ searchParams }: { searchParams: Promise<{ reportId?: string; focus?: string; plan?: string; researchId?: string }> }) {
   const user = await requireUser();
   if (!user.concept) redirect("/onboarding/concept");
   const sp = await searchParams;
@@ -26,7 +26,7 @@ export default async function NewDraftPage({ searchParams }: { searchParams: Pro
     : plan
       ? `来週の計画: ${getPattern(plan.pattern).label}を${plan.count}回（${plan.suggested_slots.join("、")}）`
       : null;
-  const [handoff, usage] = await Promise.all([getHandoffContext(user.id, report ? { reportId: report.id } : {}), aiUsageToday(user.id)]);
+  const [handoff, usage] = await Promise.all([getHandoffContext(user.id, { ...(report ? { reportId: report.id } : {}), ...(sp.researchId ? { researchId: sp.researchId } : {}) }), aiUsageToday(user.id)]);
 
   return (
     <div className="space-y-6">
@@ -68,7 +68,13 @@ export default async function NewDraftPage({ searchParams }: { searchParams: Pro
           <CardContent className="space-y-3 text-sm">
             <div>
               <p className="text-xs font-semibold text-muted-foreground">競合分析で決めた「借りる型」</p>
-              <p>{handoff.borrow ?? "まだありません（競合分析はM4で追加）"}</p>
+              {handoff.borrow ? (
+                <p data-testid="handoff-borrow">{handoff.borrow}</p>
+              ) : (
+                <p>
+                  まだありません（<Link href="/research" className="text-coral hover:underline">競合分析</Link>で横断比較を確定すると入ります）
+                </p>
+              )}
             </div>
             {handoff.gaps.length > 0 && (
               <div>

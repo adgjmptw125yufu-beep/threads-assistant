@@ -38,10 +38,12 @@ export default async function DashboardPage() {
   const latestReport = await prisma.improvementReport.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" } });
   const latestImprovement = (latestReport?.content as unknown as ReportContent | undefined)?.improvements?.[0];
 
+  const finalizedComparison = await prisma.crossComparison.count({ where: { research: { userId: user.id }, finalizedAt: { not: null } } });
+
   const todos = [
     { done: !!account && !account.needsReauth, label: "Threadsアカウントを連携する", href: "/settings" },
     { done: !!user.concept, label: "発信コンセプトを設定する", href: "/onboarding/concept" },
-    { done: false, label: "競合を5アカウント分析する（M4で追加）", href: null },
+    { done: finalizedComparison > 0, label: "競合を5アカウント分析して、横断比較を確定する", href: "/research" },
     { done: draftCount > 0, label: "5パターンの投稿案を作る", href: "/drafts/new" },
     { done: scheduledCount > 0, label: "投稿案を1つ予約する", href: "/drafts" },
     { done: !!account?.postsImportedAt, label: "過去の投稿と指標を取り込む", href: "/insights" },

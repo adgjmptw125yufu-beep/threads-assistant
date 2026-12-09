@@ -185,6 +185,7 @@ model CompetitorAccount {
   hitCount               Int        @default(0)
   selected               Boolean    @default(false)
   source                 DataSource
+  createdAt              DateTime   @default(now())
 
   research CompetitorResearch @relation(fields: [researchId], references: [id], onDelete: Cascade)
   posts    CompetitorPost[]

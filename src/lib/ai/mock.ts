@@ -170,6 +170,10 @@ export function runMockTask(name: string, vars: Vars): unknown {
       };
     case "improvement-report":
       return mockReport(vars);
+    case "post-analysis":
+      return mockPostAnalysis(vars);
+    case "cross-comparison":
+      return mockComparison(vars);
     default:
       throw new Error(`No mock for AI task: ${name}`);
   }
@@ -252,5 +256,91 @@ function mockReport(varsIn: Record<string, unknown>) {
       { pattern: "question" as PatternKey, count: 1, suggested_slots: [slots[1] ?? slots[0]], theme_hint: "ストレッチは朝派？夜派？" },
       { pattern: "story" as PatternKey, count: 1, suggested_slots: [slots[0]], theme_hint: "整体師になったきっかけ" },
     ],
+  };
+}
+
+/* ---------- 機能A: 構成分析・横断比較（モック） ---------- */
+
+function guessRole(para: string, i: number, last: boolean): { role: string; device: string } {
+  if (i === 0) return { role: "フック", device: /？|\?/.test(para) ? "問いかけで「自分のことだ」と思わせて止める" : "意外な言い切りで手を止めさせる" };
+  if (last && /(LINE|プロフィール|フォロー|保存|コメント|返信|教えて)/.test(para)) return { role: "行動案内", device: "最後に1つだけ、次にしてほしい行動を示す" };
+  if (/(だけ|でいい|でOK|1分|30秒|5分|まずは)/.test(para)) return { role: "ハードル下げ", device: "小さく始められると伝えて、行動の重さを下げる" };
+  if (/[①②③]|^\s*[0-9]+[.．)]/m.test(para)) return { role: "具体策・価値", device: "番号つきの手順で、すぐ真似できる形にする" };
+  if (/(よね|ませんか|ありませんか|つい|わかります)/.test(para)) return { role: "共感", device: "読者の本音を代わりに言って、続きを読ませる" };
+  return { role: "具体策・価値", device: "理由や具体例で、フックの答えを回収する" };
+}
+
+function mockPostAnalysis(vars: Vars) {
+  const post = str(vars.post);
+  const account = str(vars.account);
+  const paras = post.split(/\n{2,}|\n/).map((p) => p.trim()).filter(Boolean);
+  const structure = paras.slice(0, 6).map((p, i, a) => ({ step: i + 1, ...guessRole(p, i, i === a.length - 1), text_excerpt: short(p, 30) }));
+  const ctaLine = [...paras].reverse().find((p) => /(LINE|プロフィール|フォロー|保存|リンク)/.test(p));
+  const line = /LINE/.test(post + account);
+  const offerMatch = (post + "\n" + account).match(/(無料[^\n。]{0,20}|[^\n。]{0,20}プレゼント)/);
+  const likes = Number(vars.likes ?? 0) || 0;
+  const replies = Number(vars.replies ?? 0) || 0;
+  return {
+    hook: paras[0] ?? "",
+    structure,
+    funnel: {
+      placement: ctaLine ? (/プロフィール/.test(ctaLine) ? "投稿の最後とプロフィール文" : "投稿の最後") : /(LINE|http)/.test(account) ? "プロフィール文" : "不明",
+      cta: ctaLine ? short(ctaLine, 40) : "不明",
+      link_target: line ? "公式LINE" : "不明",
+      offer: offerMatch ? short(offerMatch[0].trim(), 30) : "不明",
+    },
+    insight_draft: {
+      fact: `いいね${likes}・返信${replies}。${replies > likes / 10 ? "返信が多めで、会話が生まれている" : "いいねが中心で、保存・共感型の反応"}`,
+      reason: `1行目「${short(paras[0] ?? "", 20)}」で読者の状況を言い当て、${structure.some((s) => s.role === "ハードル下げ") ? "すぐできる小さな行動まで落としている" : "本文で答えを回収している"}ため`,
+      if_me: `フックの型は借り、切り口は自分の発信（${short(str(vars.concept_profile).split("\n")[0]?.replace(/^誰に: /, "") ?? "自分の読者", 20)}）に合わせて変える`,
+    },
+    pattern: mockClassify(post),
+  };
+}
+
+interface MockAnalysisRow {
+  account: string;
+  followers: number | null;
+  post_url: string;
+  likes: number | null;
+  replies: number | null;
+  hook: string;
+  pattern: string | null;
+  funnel?: { link_target?: string };
+  structure?: { role: string }[];
+}
+
+function mockComparison(vars: Vars) {
+  let rows: MockAnalysisRow[] = [];
+  try {
+    rows = JSON.parse(str(vars.analyses_json, "[]")) as MockAnalysisRow[];
+  } catch {
+    rows = [];
+  }
+  const ev = (r: MockAnalysisRow) => `${r.account} ${r.post_url}`;
+  // フォロワー数あたりの反応で並べる（フォロワー数の差を考える）
+  const score = (r: MockAnalysisRow) => ((r.likes ?? 0) + (r.replies ?? 0) * 3) / Math.max(100, r.followers ?? 1000);
+  const sorted = [...rows].sort((a, b) => score(b) - score(a));
+  const top = sorted.slice(0, 3);
+  const low = sorted.slice(-2);
+  const withQuestion = rows.filter((r) => /？|\?/.test(r.hook));
+  const withLine = rows.filter((r) => /LINE/.test(r.funnel?.link_target ?? ""));
+  return {
+    common: [
+      { point: "1行目で読者の状況を言い当て、「自分のことだ」と思わせている", evidence: top.map(ev) },
+      ...(withLine.length ? [{ point: "最後の行動案内は公式LINEへの1つだけに絞っている", evidence: withLine.slice(0, 3).map(ev) }] : []),
+    ],
+    differences: [
+      {
+        point: "フォロワー数のわりに反応が多い投稿は、フックの後に「共感」を挟んでいる。少ない投稿は、すぐ手順に入っている",
+        evidence: [...top.slice(0, 1), ...low.slice(-1)].map(ev),
+      },
+    ],
+    borrow: {
+      pattern: withQuestion.length ? "問いかけのフック → 共感 → 小さな解決策 → 行動案内" : "意外な言い切りのフック → 具体策 → ハードル下げ → 行動案内",
+      reason: "自分のコンセプトの読者は忙しい人が多く、短く答えやすい入り口が合うため（モックの見立て）",
+      evidence: (withQuestion.length ? withQuestion : top).slice(0, 2).map(ev),
+    },
+    gaps: [{ point: "実績や肩書を本文に書いて、説得力を上げている投稿がない", evidence: rows.slice(0, 3).map(ev) }],
   };
 }

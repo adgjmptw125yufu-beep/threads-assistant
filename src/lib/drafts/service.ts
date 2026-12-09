@@ -31,8 +31,9 @@ export interface HandoffContext {
 /** 機能A・Cからの引き継ぎ（最新の横断比較と改善レポート） */
 export async function getHandoffContext(userId: string, opts: { reportId?: string; researchId?: string } = {}): Promise<HandoffContext> {
   const comparison = await prisma.crossComparison.findFirst({
-    where: { research: { userId, ...(opts.researchId ? { id: opts.researchId } : {}) } },
-    orderBy: [{ finalizedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }],
+    // 本人が確定した横断比較だけを引き継ぐ（AIの下書きのままのものは使わない）
+    where: { research: { userId, ...(opts.researchId ? { id: opts.researchId } : {}) }, finalizedAt: { not: null } },
+    orderBy: [{ finalizedAt: "desc" }],
   });
   const report = await prisma.improvementReport.findFirst({
     where: { userId, ...(opts.reportId ? { id: opts.reportId } : {}) },
