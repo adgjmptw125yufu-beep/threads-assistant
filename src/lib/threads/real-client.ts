@@ -7,6 +7,7 @@ import type {
   LongLivedTokenResponse,
   PostInsights,
   PublicPost,
+  ThreadsReply,
   PublicProfile,
   PublishingLimit,
   ShortLivedTokenResponse,
@@ -19,6 +20,7 @@ import type {
 /** 公式の下限（これより前の since/until は拒否される） */
 const USER_INSIGHTS_MIN_SINCE = 1712991600;
 const POST_FIELDS = "id,media_type,text,permalink,timestamp,is_quote_post";
+const REPLY_FIELDS = "id,text,username,permalink,timestamp,media_type,is_reply_owned_by_me,hide_status,replied_to,root_post";
 
 type InsightRow = { name: string; values?: { value: number }[]; total_value?: { value: number }; link_total_values?: { value: number }[] };
 
@@ -189,6 +191,17 @@ export class RealThreadsClient implements ThreadsClient {
     const posts = r.data ?? [];
     // next がなければ最後のページ
     return { posts, after: posts.length && r.paging?.next ? (r.paging.cursors?.after ?? null) : null };
+  }
+
+  async getConversation(token: string, mediaId: string, opts: { after?: string } = {}): Promise<{ replies: ThreadsReply[]; after: string | null }> {
+    const url = new URL(`${this.base()}/${encodeURIComponent(mediaId)}/conversation`);
+    url.searchParams.set("fields", REPLY_FIELDS);
+    url.searchParams.set("reverse", "false");
+    if (opts.after) url.searchParams.set("after", opts.after);
+    url.searchParams.set("access_token", token);
+    const r = await this.request<{ data?: ThreadsReply[]; paging?: { cursors?: { after?: string }; next?: string } }>(url.toString());
+    const replies = r.data ?? [];
+    return { replies, after: replies.length && r.paging?.next ? (r.paging.cursors?.after ?? null) : null };
   }
 
   async getPostInsights(token: string, mediaId: string): Promise<PostInsights> {

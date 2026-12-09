@@ -7,6 +7,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { syncAccount } from "@/lib/insights/sync";
 import { setPostPattern } from "@/lib/insights/classify";
 import { generateReport, ReportError } from "@/lib/insights/report";
+import { fetchReplies, ReplyError, summarizeReplies } from "@/lib/insights/replies";
 import { aiErrorMessage, AiError } from "@/lib/ai/errors";
 import { PATTERN_KEYS, type PatternKey } from "@/lib/patterns";
 
@@ -65,4 +66,35 @@ export async function generateReportAction(_prev: ReportState, formData: FormDat
   revalidatePath("/reports");
   revalidatePath("/dashboard");
   redirect(`/reports/${id}`);
+}
+
+const replyErr = (e: unknown) => (e instanceof ReplyError ? e.message : e instanceof AiError ? aiErrorMessage(e) : "うまくいきませんでした。もう一度お試しください");
+
+/** 投稿への返信を取り込む（threads_read_replies） */
+export async function fetchRepliesAction(formData: FormData) {
+  const userId = await uid();
+  const postId = String(formData.get("postId") ?? "");
+  const to = `/insights/posts/${encodeURIComponent(postId)}`;
+  let n: number;
+  try {
+    n = await fetchReplies(userId, postId);
+  } catch (e) {
+    redirect(withParam(to, "error", replyErr(e)));
+  }
+  revalidatePath(to);
+  redirect(withParam(to, "msg", `返信を${n}件取得しました`));
+}
+
+/** 返信の内容をAIで要約する */
+export async function summarizeRepliesAction(formData: FormData) {
+  const userId = await uid();
+  const postId = String(formData.get("postId") ?? "");
+  const to = `/insights/posts/${encodeURIComponent(postId)}`;
+  try {
+    await summarizeReplies(userId, postId);
+  } catch (e) {
+    redirect(withParam(to, "error", replyErr(e)));
+  }
+  revalidatePath(to);
+  redirect(withParam(to, "msg", "返信をまとめました"));
 }

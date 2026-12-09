@@ -94,6 +94,11 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
                     ) : (
                       <span className="line-clamp-2">{firstLine(p.text) || "（本文なし）"}</span>
                     )}
+                    <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <Link href={`/insights/posts/${p.id}`} className="text-[11px] text-coral hover:underline" data-testid="open-post">詳細・返信</Link>
+                      {p.fromResearch && <Badge variant="sky">競合分析から</Badge>}
+                      {p.fromReport && <Badge variant="sky">改善レポートから</Badge>}
+                    </span>
                     {p.m && !p.enough && (
                       <span className="mt-0.5 flex items-center gap-1 text-[11px] text-warning"><AlertTriangle className="h-3 w-3" />表示回数が少ないため、率の比較から外しています</span>
                     )}

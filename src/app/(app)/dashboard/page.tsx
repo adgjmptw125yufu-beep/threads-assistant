@@ -13,6 +13,8 @@ import type { ReportContent } from "@/lib/insights/report";
 import { ScheduleStatusBadge } from "@/components/app/status-badge";
 import { markNotificationsReadAction } from "@/server/draft-actions";
 import { CheckCircle2, Circle } from "lucide-react";
+import { LoopCard } from "@/components/app/loop-card";
+import { loadLoopFacts } from "@/lib/loop/status";
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -38,6 +40,7 @@ export default async function DashboardPage() {
   const latestReport = await prisma.improvementReport.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" } });
   const latestImprovement = (latestReport?.content as unknown as ReportContent | undefined)?.improvements?.[0];
 
+  const loopFacts = await loadLoopFacts(user.id);
   const finalizedComparison = await prisma.crossComparison.count({ where: { research: { userId: user.id }, finalizedAt: { not: null } } });
 
   const todos = [
@@ -87,6 +90,8 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       )}
+
+      <LoopCard facts={loopFacts} latestReportId={latestReport?.id ?? null} />
 
       {notifications.length > 0 && (
         <Card>

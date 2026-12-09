@@ -10,7 +10,7 @@ import { getPattern } from "@/lib/patterns";
 import { firstLine } from "@/lib/checks/text";
 import { engagementRate, replyRate, spreadRate } from "@/lib/metrics";
 import { notify } from "@/lib/notify";
-import { aggregate, bestSlots, GOAL_LABEL, type AnalyzedPost, hookAnalysis, inRange, patternBreakdown, periodOverview, slotLabel, timingHeatmap } from "./analytics";
+import { aggregate, type Agg, bestSlots, GOAL_LABEL, type AnalyzedPost, hookAnalysis, inRange, patternBreakdown, periodOverview, slotLabel, timingHeatmap } from "./analytics";
 import { loadAnalyzedPosts, loadDaily } from "./data";
 
 /**
@@ -42,11 +42,12 @@ export async function buildMetricsSummary(userId: string, period: ReportPeriod, 
   const hooks = hookAnalysis(current, 3);
   const heat = timingHeatmap(inRange(posts, new Date(period.end.getTime() - 90 * 86_400_000), period.end), tz);
   const agg = aggregate(current);
-  const postRow = (p: AnalyzedPost) => ({
+  const postRow = (p: AnalyzedPost & { fromResearch?: boolean; fromReport?: boolean }) => ({
     post_id: p.id,
     pattern: p.pattern ? getPattern(p.pattern).label : "未分類",
     hook: firstLine(p.text).slice(0, 60),
     posted_at: formatInTimeZone(p.postedAt, tz, "M/d HH:mm"),
+    made_from: [p.fromResearch ? "競合分析" : null, p.fromReport ? "改善レポート" : null].filter(Boolean),
     views: p.m?.views ?? 0,
     engagementRate: p.m ? r4(engagementRate(p.m)) : null,
     replyRate: p.m ? r4(replyRate(p.m)) : null,
@@ -99,6 +100,21 @@ export async function buildMetricsSummary(userId: string, period: ReportPeriod, 
     },
     timing: { best_slots: bestSlots(heat, 3).map((c) => `${slotLabel(c)}（${(c.rate! * 100).toFixed(1)}%・${c.count}件）`) },
     all_posts: current.slice(0, 40).map(postRow),
+    handoff_results: handoffResults(current),
+  };
+}
+
+const aggRow = (a: Agg) => ({ posts: a.posts, rated_posts: a.rated, avgViews: r1(a.avgViews), engagementRate: r4(a.engagementRate), replyRate: r4(a.replyRate) });
+
+/**
+ * ループの成果（仕様 7.4 の5）: 競合分析の「借りる型」を渡して作った投稿・改善レポートから作った投稿と、それ以外の投稿を比べる。
+ * 数字はアプリ側で計算し、AIには「試した／まだ」と結果の読み取りだけをさせる。
+ */
+export function handoffResults(posts: (AnalyzedPost & { fromResearch: boolean; fromReport: boolean })[]) {
+  return {
+    from_research: aggRow(aggregate(posts.filter((p) => p.fromResearch))),
+    from_report: aggRow(aggregate(posts.filter((p) => p.fromReport))),
+    others: aggRow(aggregate(posts.filter((p) => !p.fromResearch && !p.fromReport))),
   };
 }
 
@@ -141,17 +157,20 @@ export async function generateReport(userId: string, opts: { trigger: "weekly" |
     vars: {
       concept_text: user.concept ? conceptToPrompt(user.concept) : "未設定",
       metrics_summary_json: summary,
-      cross_comparison: { borrow: handoff.borrow, gaps: handoff.gaps },
+      cross_comparison: { borrow: handoff.borrow, gaps: handoff.gaps, handoff_results: summary.handoff_results },
     },
     validate: (o) => validateReport(o, summary),
   });
 
   // データが少ないときは、AIが「根拠あり」と書いても「仮説」にそろえる
   const improvements = out.improvements.map((i) => ({ ...i, confidence: summary.sample.tentative ? ("仮説" as const) : i.confidence }));
+  // 「借りる型」を試したかどうかは、AIの判断ではなく実際の投稿で決める
+  const triedBorrow = summary.handoff_results.from_research.posts > 0;
+  const borrowGapReview = out.borrow_gap_review.map((b) => (b.kind === "借りる型" ? { ...b, status: triedBorrow ? ("試行済み" as const) : ("未試行" as const) } : b));
   const postIndex = Object.fromEntries(
     [...summary.all_posts, ...summary.top_posts, ...summary.bottom_posts].map((p) => [p.post_id, { hook: p.hook, pattern: p.pattern, views: p.views, engagementRate: p.engagementRate }]),
   );
-  const content = { ...out, improvements, posts: postIndex };
+  const content = { ...out, improvements, borrow_gap_review: borrowGapReview, handoff_results: summary.handoff_results, posts: postIndex };
   return prisma.improvementReport.create({
     data: {
       userId,
@@ -165,7 +184,7 @@ export async function generateReport(userId: string, opts: { trigger: "weekly" |
   });
 }
 
-export type ReportContent = ReportOutput & { posts: Record<string, { hook: string; pattern: string; views: number; engagementRate: number | null }> };
+export type ReportContent = ReportOutput & { handoff_results?: MetricsSummary["handoff_results"]; posts: Record<string, { hook: string; pattern: string; views: number; engagementRate: number | null }> };
 
 /** 週1回のレポート（同じ週のものがあれば作らない） */
 export async function runWeeklyReports(now = new Date()) {

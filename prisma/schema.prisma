@@ -296,6 +296,7 @@ model PostDraft {
 
   user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   schedule ScheduledPost?
+  ownPost  OwnPost?
 
   @@index([userId, status])
   @@index([batchId])
@@ -333,23 +334,31 @@ model ScheduledPost {
 // ───────────── 機能C: 自分の投稿分析 ─────────────
 
 model OwnPost {
-  id            String       @id @default(cuid())
-  accountId     String
-  mediaId       String       @unique
-  text          String?
-  permalink     String?
-  mediaType     String?
-  postedAt      DateTime
-  pattern       PostPattern?
+  id               String       @id @default(cuid())
+  accountId        String
+  mediaId          String       @unique
+  text             String?
+  permalink        String?
+  mediaType        String?
+  postedAt         DateTime
+  pattern          PostPattern?
   /// ai | user | schedule
-  patternSource String?
+  patternSource    String?
   /// AIが分類した理由（1文）
-  patternReason String?
-  isQuotePost   Boolean      @default(false)
-  fromSchedule  Boolean      @default(false)
-  createdAt     DateTime     @default(now())
+  patternReason    String?
+  isQuotePost      Boolean      @default(false)
+  fromSchedule     Boolean      @default(false)
+  /// 予約から公開した投稿の、元の投稿案（ループの追跡: 競合分析・改善レポートから作った投稿か）
+  draftId          String?      @unique
+  /// 返信（GET /{media-id}/conversation）の取得結果と、最後に取った日時
+  replies          Json?
+  repliesFetchedAt DateTime?
+  /// 返信のAI要約
+  replySummary     Json?
+  createdAt        DateTime     @default(now())
 
   account ThreadsAccount  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  draft   PostDraft?      @relation(fields: [draftId], references: [id], onDelete: SetNull)
   metrics OwnPostMetric[]
 
   @@index([accountId, postedAt])

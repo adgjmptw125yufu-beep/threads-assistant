@@ -12,7 +12,7 @@ import { PatternTable } from "@/components/pattern-pill";
 
 export const maxDuration = 120;
 
-export default async function NewDraftPage({ searchParams }: { searchParams: Promise<{ reportId?: string; focus?: string; plan?: string; researchId?: string }> }) {
+export default async function NewDraftPage({ searchParams }: { searchParams: Promise<{ reportId?: string; focus?: string; plan?: string; researchId?: string; theme?: string }> }) {
   const user = await requireUser();
   if (!user.concept) redirect("/onboarding/concept");
   const sp = await searchParams;
@@ -50,8 +50,8 @@ export default async function NewDraftPage({ searchParams }: { searchParams: Pro
             <DraftGenerateForm
               defaultOffer={user.concept.offer}
               researchId={handoff.researchId}
-              reportId={handoff.reportId}
-              defaultTheme={plan?.theme_hint}
+              reportId={report?.id ?? null}
+              defaultTheme={plan?.theme_hint ?? (sp.theme ? sp.theme.slice(0, 100) : undefined)}
               focus={focus}
             />
             <p className="mt-3 text-xs text-muted-foreground">

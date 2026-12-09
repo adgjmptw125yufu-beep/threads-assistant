@@ -7,6 +7,7 @@ import type {
   LongLivedTokenResponse,
   PostInsights,
   PublicPost,
+  ThreadsReply,
   PublicProfile,
   PublishingLimit,
   ShortLivedTokenResponse,
@@ -17,6 +18,7 @@ import type {
 } from "./types";
 import { buildMockHistory, mockInsightsFor, type MockHistoryPost } from "./mock-history";
 import { mockFindCompetitor, mockProfilePosts, mockSearch } from "./mock-competitors";
+import { mockReplies } from "./mock-replies";
 
 /**
  * 開発・E2Eテスト用のモック。Metaアプリがなくても画面とロジックを動かせる。
@@ -250,6 +252,19 @@ export class MockThreadsClient implements ThreadsClient {
     const post = this.allPosts().find((p) => p.id === mediaId);
     if (!post) throw new ThreadsApiError("validation", "Unknown media", 400, 100);
     return mockInsightsFor(post.id, post.text ?? "", new Date(post.timestamp), now, post.pattern);
+  }
+
+  async getConversation(token: string, mediaId: string, opts: { after?: string } = {}): Promise<{ replies: ThreadsReply[]; after: string | null }> {
+    assertToken(token);
+    const store = mockStore();
+    const post = this.allPosts().find((p) => p.id === mediaId);
+    if (!post) throw new ThreadsApiError("validation", "Unknown media", 400, 100);
+    if ((post.text ?? "").includes("[mock:noreplyperm]")) throw new ThreadsApiError("permission", "Application does not have permission for this action", 403, 10);
+    const ins = mockInsightsFor(post.id, post.text ?? "", new Date(post.timestamp), store.now ?? Date.now(), post.pattern);
+    const all = mockReplies(post.id, ins.replies, new Date(post.timestamp), MOCK_USER.username);
+    // ページ送りを確かめられるよう、1ページ25件にする
+    const start = opts.after ? Number(opts.after) : 0;
+    return { replies: all.slice(start, start + 25), after: start + 25 < all.length ? String(start + 25) : null };
   }
 
   async getUserInsights(token: string, _threadsUserId: string, since: Date, until: Date): Promise<UserInsights> {

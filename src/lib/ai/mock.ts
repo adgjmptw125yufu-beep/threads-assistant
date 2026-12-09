@@ -153,6 +153,19 @@ function mockRewrite(vars: Vars): { draft: AiDraft; change_note: string } {
   return { draft: { ...draft, body, hook }, change_note: note };
 }
 
+function borrowReview(item: string, hr: NonNullable<ReportVars["cross_comparison"]>["handoff_results"]) {
+  const r = hr?.from_research;
+  const o = hr?.others;
+  if (!r || r.posts === 0) return { kind: "借りる型" as const, item, status: "未試行" as const, result: "まだ試せていません。来週1回試しましょう" };
+  const views = (n: number | null | undefined) => (n == null ? "—" : `${Math.round(n)}回`);
+  return {
+    kind: "借りる型" as const,
+    item,
+    status: "試行済み" as const,
+    result: `借りる型で作った投稿${r.posts}件の平均表示回数は${views(r.avgViews)}（それ以外は${views(o?.avgViews)}）。件数が少ないので、あと数回試して確かめましょう`,
+  };
+}
+
 export function runMockTask(name: string, vars: Vars): unknown {
   switch (name) {
     case "post-drafts": {
@@ -174,6 +187,8 @@ export function runMockTask(name: string, vars: Vars): unknown {
       return mockPostAnalysis(vars);
     case "cross-comparison":
       return mockComparison(vars);
+    case "reply-summary":
+      return mockReplySummary(vars);
     default:
       throw new Error(`No mock for AI task: ${name}`);
   }
@@ -199,7 +214,11 @@ interface ReportVars {
     timing?: { best_slots?: string[] };
     overview?: { engagementRate: number | null; avgViews: number | null; followerGrowth: number | null; posts: number };
   };
-  cross_comparison?: { borrow?: string | null; gaps?: string[] };
+  cross_comparison?: {
+    borrow?: string | null;
+    gaps?: string[];
+    handoff_results?: Record<"from_research" | "from_report" | "others", { posts: number; avgViews: number | null; engagementRate: number | null }>;
+  };
 }
 
 const pct = (r: number | null | undefined) => (r == null ? "—" : `${(r * 100).toFixed(1)}%`);
@@ -247,7 +266,7 @@ function mockReport(varsIn: Record<string, unknown>) {
       },
     ],
     borrow_gap_review: [
-      ...(v.cross_comparison?.borrow ? [{ kind: "借りる型" as const, item: v.cross_comparison.borrow, status: "未試行" as const, result: "まだ試せていません。来週1回試しましょう" }] : []),
+      ...(v.cross_comparison?.borrow ? [borrowReview(v.cross_comparison.borrow, v.cross_comparison.handoff_results)] : []),
       ...((v.cross_comparison?.gaps ?? []).slice(0, 2).map((g) => ({ kind: "空いているところ" as const, item: g, status: "未試行" as const, result: "まだ試せていません" }))),
     ],
     next_week_plan: [
@@ -342,5 +361,23 @@ function mockComparison(vars: Vars) {
       evidence: (withQuestion.length ? withQuestion : top).slice(0, 2).map(ev),
     },
     gaps: [{ point: "実績や肩書を本文に書いて、説得力を上げている投稿がない", evidence: rows.slice(0, 3).map(ev) }],
+  };
+}
+
+function mockReplySummary(vars: Vars) {
+  const lines = String(vars.replies ?? "").split("\n").map((l) => l.replace(/^\d+\.\s*/, "")).filter(Boolean);
+  const q = lines.filter((l) => /[?？]/.test(l));
+  const thanks = lines.filter((l) => !/[?？]/.test(l) && /(やってみ|保存|ありがと|教えます|できそう)/.test(l));
+  const rest = lines.filter((l) => !q.includes(l) && !thanks.includes(l));
+  const themes = [
+    { theme: "やり方についての質問", items: q },
+    { theme: "やってみた・保存した", items: thanks },
+    { theme: "共感（自分もそう）", items: rest },
+  ].filter((t) => t.items.length);
+  return {
+    summary: `（モック）返信${lines.length}件のうち、質問が${q.length}件、やってみた・保存の声が${thanks.length}件でした。`,
+    themes: themes.map((t) => ({ theme: t.theme, count: t.items.length, examples: [...new Set(t.items)].slice(0, 2) })),
+    questions: [...new Set(q)].slice(0, 3),
+    next_post_ideas: ["ストレッチは朝と夜どちらがいいか、目的別に答える投稿", "座ったままできる肩のストレッチ3つ"],
   };
 }

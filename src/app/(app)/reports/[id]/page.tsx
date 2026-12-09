@@ -123,6 +123,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                 </li>
               ))}
             </ul>
+            {c.handoff_results && <HandoffResults r={c.handoff_results} />}
           </CardContent>
         </Card>
       )}
@@ -161,6 +162,41 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
           </table>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+type HR = NonNullable<ReportContent["handoff_results"]>;
+/** ループの成果: 引き継ぎから作った投稿と、それ以外の投稿の比較（数字はアプリが計算） */
+function HandoffResults({ r }: { r: HR }) {
+  const rows: [string, HR["others"]][] = [
+    ["競合分析の「借りる型」で作った投稿", r.from_research],
+    ["改善レポートから作った投稿", r.from_report],
+    ["それ以外の投稿", r.others],
+  ];
+  return (
+    <div className="mt-4 overflow-x-auto">
+      <table className="w-full min-w-[480px] text-left text-sm" data-testid="handoff-results">
+        <thead>
+          <tr className="border-b border-border text-xs text-muted-foreground">
+            <th className="py-2 pr-3 font-medium">この期間の投稿</th>
+            <th className="py-2 pr-3 text-right font-medium">件数</th>
+            <th className="py-2 pr-3 text-right font-medium">平均表示回数</th>
+            <th className="py-2 text-right font-medium">エンゲージメント率</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, a]) => (
+            <tr key={label} className="border-b border-border/60 last:border-0">
+              <td className="py-2 pr-3">{label}</td>
+              <td className="py-2 pr-3 text-right tabular-nums">{a.posts}</td>
+              <td className="py-2 pr-3 text-right tabular-nums">{a.avgViews == null ? "—" : Math.round(a.avgViews).toLocaleString()}</td>
+              <td className="py-2 text-right tabular-nums">{a.engagementRate == null ? "—" : `${(a.engagementRate * 100).toFixed(1)}%`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-1 text-xs text-muted-foreground">率は表示回数100以上の投稿だけで計算しています。件数が少ないうちは、差があっても偶然のことがあります。</p>
     </div>
   );
 }

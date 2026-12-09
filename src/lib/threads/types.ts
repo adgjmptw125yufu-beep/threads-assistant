@@ -99,6 +99,22 @@ export interface PublicProfile {
   views_count?: number;
 }
 
+/** 自分の投稿への返信（GET /{media-id}/conversation。返信への返信も含む平らな一覧） */
+export interface ThreadsReply {
+  id: string;
+  text?: string;
+  username?: string;
+  permalink?: string;
+  timestamp?: string;
+  media_type?: string;
+  /** 自分が書いた返信か */
+  is_reply_owned_by_me?: boolean;
+  /** NOT_HUSHED | UNHUSHED | HIDDEN | COVERED | BLOCKED | RESTRICTED */
+  hide_status?: string;
+  replied_to?: { id: string };
+  root_post?: { id: string };
+}
+
 export interface KeywordSearchOptions {
   q: string;
   searchType: "TOP" | "RECENT";
@@ -142,6 +158,8 @@ export interface ThreadsClient {
   getUserInsights(token: string, threadsUserId: string, since: Date, until: Date): Promise<UserInsights>;
   /** 現在のフォロワー数（期間を指定できないため、毎日保存して推移を作る） */
   getFollowersCount(token: string, threadsUserId: string): Promise<number | null>;
+  /** 投稿への返信をすべての深さで（threads_read_replies。古い順、after はページ送りのカーソル） */
+  getConversation(token: string, mediaId: string, opts?: { after?: string }): Promise<{ replies: ThreadsReply[]; after: string | null }>;
 
   // ── 競合分析のAPIモード（M5。threads_keyword_search / threads_profile_discovery の審査後） ──
   /** キーワード検索（審査前は自分の投稿しか返らない。センシティブな語は空） */

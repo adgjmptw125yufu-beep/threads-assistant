@@ -76,3 +76,12 @@ export const CrossComparisonOutputSchema = z.object({
   gaps: z.array(ComparisonPoint),
 });
 export type CrossComparisonOutput = z.infer<typeof CrossComparisonOutputSchema>;
+
+/** 返信の要約（機能C。threads_read_replies） */
+export const ReplySummaryOutputSchema = z.object({
+  summary: z.string(),
+  themes: z.array(z.object({ theme: z.string(), count: z.number().int().min(0), examples: z.array(z.string()).max(3) })).min(1).max(6),
+  questions: z.array(z.string()).max(5),
+  next_post_ideas: z.array(z.string()).min(1).max(3),
+});
+export type ReplySummaryOutput = z.infer<typeof ReplySummaryOutputSchema>;

@@ -178,8 +178,9 @@ export async function processSchedule(scheduleId: string, depsIn?: PublisherDeps
           pattern: sp.draft.pattern,
           patternSource: "schedule",
           fromSchedule: true,
+          draftId: sp.draftId,
         },
-        update: { pattern: sp.draft.pattern, patternSource: "schedule", fromSchedule: true },
+        update: { pattern: sp.draft.pattern, patternSource: "schedule", fromSchedule: true, draftId: sp.draftId },
       }),
     ]);
     return "published";
