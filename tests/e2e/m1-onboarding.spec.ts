@@ -3,9 +3,11 @@ import { execSync } from "node:child_process";
 
 const TEST_DB = process.env.TEST_DATABASE_URL ?? "postgresql://app:app@localhost:5432/threads_assistant_test";
 
-test.beforeEach(() => {
+test.beforeEach(async ({ request }) => {
   // 毎回まっさらな状態から始める
   execSync(`psql -q "${TEST_DB}" -c 'SET client_min_messages = warning; TRUNCATE "User", "DeletionRequest" CASCADE'`);
+  // モックの Threads API の状態もテストごとに消す
+  expect((await request.post("/api/test/reset-mock")).ok()).toBe(true);
 });
 
 test("連携 → コンセプト設定 → プロフィール表示", async ({ page }) => {

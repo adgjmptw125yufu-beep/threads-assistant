@@ -4,11 +4,28 @@ import type {
   ContainerStatus,
   CreateContainerInput,
   LongLivedTokenResponse,
+  PostInsights,
   PublishingLimit,
   ShortLivedTokenResponse,
   ThreadsClient,
+  ThreadsPost,
   ThreadsProfile,
+  UserInsights,
 } from "./types";
+
+/** 公式の下限（これより前の since/until は拒否される） */
+const USER_INSIGHTS_MIN_SINCE = 1712991600;
+const POST_FIELDS = "id,media_type,text,permalink,timestamp,is_quote_post";
+
+type InsightRow = { name: string; values?: { value: number }[]; total_value?: { value: number }; link_total_values?: { value: number }[] };
+
+function metricValue(row: InsightRow | undefined): number | null {
+  if (!row) return null;
+  if (row.total_value) return row.total_value.value;
+  if (row.link_total_values) return row.link_total_values.reduce((s, v) => s + (v.value ?? 0), 0);
+  if (row.values) return row.values.reduce((s, v) => s + (v.value ?? 0), 0);
+  return null;
+}
 
 const PROFILE_FIELDS = "id,username,name,threads_profile_picture_url,threads_biography,is_verified";
 
@@ -149,5 +166,50 @@ export class RealThreadsClient implements ThreadsClient {
       replyQuotaUsage: row.reply_quota_usage ?? null,
       replyQuotaTotal: row.reply_config?.quota_total ?? null,
     };
+  }
+
+  async listMyPosts(
+    token: string,
+    threadsUserId: string,
+    opts: { after?: string; since?: Date; limit?: number } = {},
+  ): Promise<{ posts: ThreadsPost[]; after: string | null }> {
+    const url = new URL(`${this.base()}/${encodeURIComponent(threadsUserId)}/threads`);
+    url.searchParams.set("fields", POST_FIELDS);
+    url.searchParams.set("limit", String(Math.min(opts.limit ?? 100, 100)));
+    if (opts.after) url.searchParams.set("after", opts.after);
+    if (opts.since) url.searchParams.set("since", String(Math.floor(opts.since.getTime() / 1000)));
+    url.searchParams.set("access_token", token);
+    const r = await this.request<{ data?: ThreadsPost[]; paging?: { cursors?: { after?: string }; next?: string } }>(url.toString());
+    const posts = r.data ?? [];
+    // next がなければ最後のページ
+    return { posts, after: posts.length && r.paging?.next ? (r.paging.cursors?.after ?? null) : null };
+  }
+
+  async getPostInsights(token: string, mediaId: string): Promise<PostInsights> {
+    const url = new URL(`${this.base()}/${encodeURIComponent(mediaId)}/insights`);
+    url.searchParams.set("metric", "views,likes,replies,reposts,quotes,shares");
+    url.searchParams.set("access_token", token);
+    const r = await this.request<{ data?: InsightRow[] }>(url.toString());
+    const get = (n: string) => metricValue(r.data?.find((d) => d.name === n)) ?? 0;
+    return { views: get("views"), likes: get("likes"), replies: get("replies"), reposts: get("reposts"), quotes: get("quotes"), shares: get("shares") };
+  }
+
+  async getUserInsights(token: string, threadsUserId: string, since: Date, until: Date): Promise<UserInsights> {
+    const url = new URL(`${this.base()}/${encodeURIComponent(threadsUserId)}/threads_insights`);
+    url.searchParams.set("metric", "views,likes,replies,reposts,quotes,clicks");
+    url.searchParams.set("since", String(Math.max(USER_INSIGHTS_MIN_SINCE, Math.floor(since.getTime() / 1000))));
+    url.searchParams.set("until", String(Math.max(USER_INSIGHTS_MIN_SINCE, Math.floor(until.getTime() / 1000))));
+    url.searchParams.set("access_token", token);
+    const r = await this.request<{ data?: InsightRow[] }>(url.toString());
+    const get = (n: string) => metricValue(r.data?.find((d) => d.name === n));
+    return { views: get("views"), likes: get("likes"), replies: get("replies"), reposts: get("reposts"), quotes: get("quotes"), clicks: get("clicks") };
+  }
+
+  async getFollowersCount(token: string, threadsUserId: string): Promise<number | null> {
+    const url = new URL(`${this.base()}/${encodeURIComponent(threadsUserId)}/threads_insights`);
+    url.searchParams.set("metric", "followers_count");
+    url.searchParams.set("access_token", token);
+    const r = await this.request<{ data?: InsightRow[] }>(url.toString());
+    return metricValue(r.data?.find((d) => d.name === "followers_count"));
   }
 }

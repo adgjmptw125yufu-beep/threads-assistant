@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
+import { prisma } from "@/lib/db";
+import { getPattern } from "@/lib/patterns";
+import type { ReportContent } from "@/lib/insights/report";
 import { getHandoffContext } from "@/lib/drafts/service";
 import { aiUsageToday } from "@/lib/ai/usage";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,10 +12,21 @@ import { PatternTable } from "@/components/pattern-pill";
 
 export const maxDuration = 120;
 
-export default async function NewDraftPage() {
+export default async function NewDraftPage({ searchParams }: { searchParams: Promise<{ reportId?: string; focus?: string; plan?: string }> }) {
   const user = await requireUser();
   if (!user.concept) redirect("/onboarding/concept");
-  const [handoff, usage] = await Promise.all([getHandoffContext(user.id), aiUsageToday(user.id)]);
+  const sp = await searchParams;
+  // 改善レポートの「この案で投稿を作る」「このテーマで作る」から来たとき
+  const report = sp.reportId ? await prisma.improvementReport.findFirst({ where: { id: sp.reportId, userId: user.id } }) : null;
+  const content = report?.content as unknown as ReportContent | undefined;
+  const imp = content && sp.focus != null ? content.improvements[Number(sp.focus)] : undefined;
+  const plan = content && sp.plan != null ? content.next_week_plan[Number(sp.plan)] : undefined;
+  const focus = imp
+    ? `${imp.what}（どう試すか: ${imp.how}／確かめる指標: ${imp.metric}）`
+    : plan
+      ? `来週の計画: ${getPattern(plan.pattern).label}を${plan.count}回（${plan.suggested_slots.join("、")}）`
+      : null;
+  const [handoff, usage] = await Promise.all([getHandoffContext(user.id, report ? { reportId: report.id } : {}), aiUsageToday(user.id)]);
 
   return (
     <div className="space-y-6">
@@ -27,7 +41,19 @@ export default async function NewDraftPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <Card>
           <CardContent className="p-5">
-            <DraftGenerateForm defaultOffer={user.concept.offer} researchId={handoff.researchId} reportId={handoff.reportId} />
+            {focus && (
+              <div className="mb-4 rounded-xl border border-coral/40 bg-coral-soft px-4 py-3 text-sm" data-testid="report-focus">
+                <p className="text-xs font-semibold text-coral-strong">改善レポートから引き継ぎ</p>
+                <p>{focus}</p>
+              </div>
+            )}
+            <DraftGenerateForm
+              defaultOffer={user.concept.offer}
+              researchId={handoff.researchId}
+              reportId={handoff.reportId}
+              defaultTheme={plan?.theme_hint}
+              focus={focus}
+            />
             <p className="mt-3 text-xs text-muted-foreground">
               今日のAI利用: {usage.used} / {usage.limit} 回
             </p>
@@ -55,7 +81,7 @@ export default async function NewDraftPage() {
               {handoff.improvements.length ? (
                 <ul className="list-disc pl-4">{handoff.improvements.map((i) => <li key={i}>{i}</li>)}</ul>
               ) : (
-                <p>まだありません（改善レポートはM6で追加）</p>
+                <p>まだありません（<Link href="/reports" className="text-coral hover:underline">改善レポート</Link>で作れます）</p>
               )}
             </div>
           </CardContent>

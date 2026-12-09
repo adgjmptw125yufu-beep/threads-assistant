@@ -14,7 +14,7 @@
 |---|---|---|
 | M1 | 土台: DB、Threads OAuth、トークンの暗号化保存と自動更新、コンセプト設定 | ✅ |
 | M2 | 機能B: 5パターンの投稿案、チェック、予約、自動公開 | ✅ 完了 |
-| M3 | 機能C: 過去投稿・インサイトの取り込み、分析画面、改善レポート | 未着手 |
+| M3 | 機能C: 過去投稿・インサイトの取り込み、分析画面、改善レポート | ✅ 完了 |
 | M4 | 機能A: 手入力モードの競合分析、横断比較、CSV/xlsx書き出し | 未着手 |
 | M5 | 機能A: APIモード（キーワード検索・プロフィール取得） | 未着手 |
 | M6 | つなぎ込み、審査用の資料、E2Eテスト | 未着手 |
@@ -85,6 +85,8 @@ npm run test:e2e
 
 テスト用DBの接続先は `TEST_DATABASE_URL` で変えられます。
 
+E2Eテストのときだけ、モックの状態を空に戻す `POST /api/test/reset-mock` が使えます。`THREADS_API_MODE=mock` かつ `E2E_TEST_HOOKS=1` のときしか動かず、それ以外は 404 を返します（本番では設定しないでください）。
+
 ---
 
 ## Metaアプリの作り方
@@ -146,8 +148,9 @@ AIの1日の利用回数の上限は、ユーザーごとに `User.aiDailyLimit`
 |---|---|---|
 | トークンの自動更新 | `POST /api/jobs/refresh-tokens` | 1日1回 |
 | 予約投稿の公開 | `POST /api/jobs/publish` | 予約時刻（QStash の遅延メッセージ）＋ 15分ごとの見回り |
-| 指標の取り込み | M3で追加 | 1日1回 ＋ 公開の1時間後・24時間後・7日後 |
-| 改善レポート | M3で追加 | 週1回 |
+| 指標の取り込み（毎日） | `POST /api/jobs/sync-insights` | 1日1回。新しい投稿の取り込み、直近30日の投稿の指標、フォロワー数、未分類の投稿のパターン分け |
+| 指標の取り込み（公開後） | `POST /api/jobs/sync-insights`（本文 `{"scope":"checkpoints"}`） | 1時間ごと。公開の1時間後・24時間後・7日後の指標を保存 |
+| 改善レポート | `POST /api/jobs/weekly-report` | 週1回（月曜の朝） |
 
 ジョブは何度呼んでも結果が同じになるように作っています。予約投稿は、同時に2つのジョブが動いても1回だけ公開されます（DBの行ロック `FOR UPDATE SKIP LOCKED`）。公開の途中で止まっても、作成済みのコンテナと公開済みの投稿は作り直さず、続きから再開します。
 
@@ -161,7 +164,14 @@ AIの1日の利用回数の上限は、ユーザーごとに `User.aiDailyLimit`
 | 本文の問題（500文字超えなど） | すぐ「失敗」にして通知 |
 | コンテナの準備中 | 回数に数えず、1分後にもう一度 |
 
-ローカルでは QStash の代わりに、`npm run jobs:dev` で1分ごとに公開ジョブを呼べます（`npm run dev` と別のターミナルで動かす）。1回だけ動かすときは `npm run jobs:publish`。
+ローカルでは QStash の代わりに、`npm run jobs:dev` で公開ジョブ（1分ごと）、公開後の指標（1時間ごと）、毎日の取り込み、週1回のレポートを呼べます（`npm run dev` と別のターミナルで動かす）。公開ジョブを1回だけ動かすときは `npm run jobs:publish`。
+
+### 指標についての注意
+
+- 率（エンゲージメント率・返信率・拡散率）は、表示回数が100以上の投稿だけで計算します。合計の反応数 ÷ 合計の表示回数です。
+- Threads の公式APIは、フォロワー数の過去の推移を返しません。毎日その時点の数を保存して、推移を作っています（連携した日から貯まります）。
+- アカウント全体の「表示回数」は、公式APIではプロフィールの表示回数です。投稿の表示回数とは別物です。
+- 返信数に、返信への返信は含まれません。表示回数とシェアは、公式で「開発中の指標」とされています。
 
 認証には `Authorization: Bearer $CRON_SECRET` か、QStash の署名（`Upstash-Signature`）を使います。
 
@@ -169,9 +179,12 @@ AIの1日の利用回数の上限は、ユーザーごとに `User.aiDailyLimit`
 
 1. Neon でDBを作り、`DATABASE_URL` を設定 → `npm run db:deploy`
 2. Vercel にデプロイし、環境変数を設定
-3. Upstash のコンソールで、QStash のスケジュールを2つ作る
+3. Upstash のコンソールで、QStash のスケジュールを5つ作る
    - `POST https://<ドメイン>/api/jobs/refresh-tokens`、cron `17 3 * * *`（1日1回）
    - `POST https://<ドメイン>/api/jobs/publish`、cron `*/15 * * * *`（15分ごとの見回り）
+   - `POST https://<ドメイン>/api/jobs/sync-insights`、cron `37 4 * * *`（毎日の取り込み）
+   - `POST https://<ドメイン>/api/jobs/sync-insights`、本文 `{"scope":"checkpoints"}`、cron `7 * * * *`（公開後の指標）
+   - `POST https://<ドメイン>/api/jobs/weekly-report`、cron `23 22 * * 0`（月曜 7:23 JST）
 4. 予約した時刻ちょうどの公開は、アプリが QStash に遅延メッセージを送って行います（`QSTASH_TOKEN` が必要）。見回りは、その取りこぼし対策です
 
 ## アプリ審査（App Review）の手順

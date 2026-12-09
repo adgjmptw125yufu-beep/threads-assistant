@@ -4,11 +4,15 @@ import type {
   ContainerStatus,
   CreateContainerInput,
   LongLivedTokenResponse,
+  PostInsights,
   PublishingLimit,
   ShortLivedTokenResponse,
   ThreadsClient,
+  ThreadsPost,
   ThreadsProfile,
+  UserInsights,
 } from "./types";
+import { buildMockHistory, mockInsightsFor, type MockHistoryPost } from "./mock-history";
 
 /**
  * 開発・E2Eテスト用のモック。Metaアプリがなくても画面とロジックを動かせる。
@@ -59,12 +63,20 @@ interface MockStore {
   published: MockPublished[];
   failedOnce: Set<string>;
   quotaTotal: number;
+  /** 過去の投稿（ストアを作った時刻を基準に、60日分） */
+  history: MockHistoryPost[];
+  anchor: number;
+  /** テストで時間を進めるときに使う（未設定なら Date.now()） */
+  now?: number;
 }
 
 const g = globalThis as unknown as { __threadsMockStore?: MockStore };
 
 export function mockStore(): MockStore {
-  g.__threadsMockStore ??= { seq: 1, containers: new Map(), published: [], failedOnce: new Set(), quotaTotal: 250 };
+  if (!g.__threadsMockStore) {
+    const anchor = Date.now();
+    g.__threadsMockStore = { seq: 1, containers: new Map(), published: [], failedOnce: new Set(), quotaTotal: 250, history: buildMockHistory(anchor), anchor };
+  }
   return g.__threadsMockStore;
 }
 
@@ -182,5 +194,63 @@ export class MockThreadsClient implements ThreadsClient {
       replyQuotaUsage: recent.filter((p) => p.replyToId).length,
       replyQuotaTotal: 1000,
     };
+  }
+
+  // ── 分析 ──
+
+  private allPosts(): (ThreadsPost & { pattern?: MockHistoryPost["truePattern"] })[] {
+    const store = mockStore();
+    const published = store.published
+      .filter((p) => !p.replyToId)
+      .map((p) => ({ id: p.mediaId, media_type: "TEXT_POST", text: p.text, timestamp: p.publishedAt.toISOString(), permalink: `https://www.threads.com/@${MOCK_USER.username}/post/${p.mediaId}` }));
+    const history = store.history.map((h) => ({
+      id: h.id,
+      media_type: h.mediaType,
+      text: h.text,
+      timestamp: h.postedAt.toISOString(),
+      permalink: `https://www.threads.com/@${MOCK_USER.username}/post/${h.id}`,
+      pattern: h.truePattern,
+    }));
+    return [...published, ...history].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  }
+
+  async listMyPosts(token: string, threadsUserId: string, opts: { after?: string; since?: Date; limit?: number } = {}) {
+    assertToken(token);
+    if (threadsUserId !== MOCK_USER.id) throw new ThreadsApiError("permission", "Unsupported get request", 400, 100);
+    const all = this.allPosts().filter((p) => !opts.since || new Date(p.timestamp) >= opts.since);
+    const start = opts.after ? Number(opts.after) : 0;
+    const limit = Math.min(opts.limit ?? 25, 100);
+    const page: ThreadsPost[] = all.slice(start, start + limit).map((p) => ({ id: p.id, media_type: p.media_type, text: p.text, timestamp: p.timestamp, permalink: p.permalink }));
+    return { posts: page, after: start + limit < all.length ? String(start + limit) : null };
+  }
+
+  async getPostInsights(token: string, mediaId: string): Promise<PostInsights> {
+    assertToken(token);
+    const store = mockStore();
+    const now = store.now ?? Date.now();
+    const post = this.allPosts().find((p) => p.id === mediaId);
+    if (!post) throw new ThreadsApiError("validation", "Unknown media", 400, 100);
+    return mockInsightsFor(post.id, post.text ?? "", new Date(post.timestamp), now, post.pattern);
+  }
+
+  async getUserInsights(token: string, _threadsUserId: string, since: Date, until: Date): Promise<UserInsights> {
+    assertToken(token);
+    const now = mockStore().now ?? Date.now();
+    const inRange = this.allPosts().filter((p) => {
+      const t = new Date(p.timestamp).getTime();
+      return t >= since.getTime() && t < until.getTime();
+    });
+    const sum = (k: keyof PostInsights) =>
+      inRange.reduce((s, p) => s + mockInsightsFor(p.id, p.text ?? "", new Date(p.timestamp), now, p.pattern)[k], 0);
+    return { views: Math.round(sum("views") * 0.05), likes: sum("likes"), replies: sum("replies"), reposts: sum("reposts"), quotes: sum("quotes"), clicks: Math.round(sum("views") * 0.002) };
+  }
+
+  async getFollowersCount(token: string): Promise<number | null> {
+    assertToken(token);
+    const store = mockStore();
+    const now = store.now ?? Date.now();
+    // 60日前に1,000人。1日あたり約4人ずつ増え、公開した投稿1件につき3人増える
+    const days = (now - (store.anchor - 60 * 86_400_000)) / 86_400_000;
+    return Math.round(1000 + days * 4 + store.published.filter((p) => !p.replyToId).length * 3);
   }
 }

@@ -5,8 +5,11 @@ import { daysUntil, formatTz } from "@/lib/time";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { PatternTable } from "@/components/pattern-pill";
-import { PatternPill } from "@/components/pattern-pill";
+import { PatternPill, PatternTable } from "@/components/pattern-pill";
+import { StatTile } from "@/components/app/stat-tile";
+import { loadInsightsView } from "@/lib/insights/view";
+import { fmtNum, fmtRate, periodOverview } from "@/lib/insights/analytics";
+import type { ReportContent } from "@/lib/insights/report";
 import { ScheduleStatusBadge } from "@/components/app/status-badge";
 import { markNotificationsReadAction } from "@/server/draft-actions";
 import { CheckCircle2, Circle } from "lucide-react";
@@ -30,12 +33,19 @@ export default async function DashboardPage() {
   const draftCount = await prisma.postDraft.count({ where: { userId: user.id } });
   const scheduledCount = await prisma.scheduledPost.count({ where: { userId: user.id, status: { in: ["scheduled", "publishing", "published"] } } });
 
+  const view = await loadInsightsView(user.id, user.timezone, 7, now);
+  const week = periodOverview(view.posts, view.daily, view.start, view.end, user.timezone).current;
+  const latestReport = await prisma.improvementReport.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" } });
+  const latestImprovement = (latestReport?.content as unknown as ReportContent | undefined)?.improvements?.[0];
+
   const todos = [
     { done: !!account && !account.needsReauth, label: "Threadsアカウントを連携する", href: "/settings" },
     { done: !!user.concept, label: "発信コンセプトを設定する", href: "/onboarding/concept" },
     { done: false, label: "競合を5アカウント分析する（M4で追加）", href: null },
     { done: draftCount > 0, label: "5パターンの投稿案を作る", href: "/drafts/new" },
     { done: scheduledCount > 0, label: "投稿案を1つ予約する", href: "/drafts" },
+    { done: !!account?.postsImportedAt, label: "過去の投稿と指標を取り込む", href: "/insights" },
+    { done: !!latestReport, label: "改善レポートを作る", href: "/reports" },
   ];
 
   return (
@@ -102,6 +112,50 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       )}
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card data-testid="recent-metrics">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle>直近7日の指標</CardTitle>
+              <Link href="/insights?period=7" className="text-sm text-coral hover:underline">分析を見る</Link>
+            </div>
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-3">
+            <StatTile label="投稿数" value={fmtNum(week.posts)} />
+            <StatTile label="平均表示回数" value={fmtNum(week.avgViews)} />
+            <StatTile label="エンゲージメント率" value={fmtRate(week.engagementRate)} />
+            <StatTile label="フォロワー増加数" value={week.followerGrowth == null ? "—" : `${week.followerGrowth >= 0 ? "+" : ""}${fmtNum(week.followerGrowth)}`} />
+          </CardContent>
+        </Card>
+        <Card data-testid="latest-report">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle>最新の改善案</CardTitle>
+              <Link href="/reports" className="text-sm text-coral hover:underline">レポート一覧</Link>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            {latestReport ? (
+              <>
+                <p className="text-muted-foreground">{latestReport.summary}</p>
+                {latestImprovement && (
+                  <div className="rounded-xl bg-coral-soft px-3 py-2">
+                    <p className="font-semibold">{latestImprovement.what}</p>
+                    <p className="text-xs text-muted-foreground">根拠: {latestImprovement.evidence}</p>
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild size="sm"><Link href={`/drafts/new?reportId=${latestReport.id}&focus=0`}>この案で投稿を作る</Link></Button>
+                  <Button asChild size="sm" variant="outline"><Link href={`/reports/${latestReport.id}`}>くわしく見る</Link></Button>
+                </div>
+              </>
+            ) : (
+              <p className="text-muted-foreground">まだレポートがありません。投稿を取り込むと、毎週自動で作られます。</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       <Card data-testid="upcoming-card">
         <CardHeader>

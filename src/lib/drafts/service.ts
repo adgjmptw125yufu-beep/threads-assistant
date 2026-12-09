@@ -16,6 +16,8 @@ export interface DraftInput {
   message: string;
   experience?: string;
   offer?: string;
+  /** 改善レポートから引き継いだ「今回とくに試す改善案」 */
+  focus?: string;
 }
 
 export interface HandoffContext {
@@ -132,6 +134,7 @@ async function callDrafts(userId: string, input: DraftInput, targets: PatternKey
       message: input.message,
       experience: input.experience,
       offer: input.offer || concept.offer,
+      focus: input.focus,
       target_keys: targets,
       target_patterns: targets.map((k) => `${getPattern(k).label}（${k}）`).join("、"),
       patterns_table: patternsAsMarkdownTable(),
@@ -187,7 +190,7 @@ export async function regenerateDraft(userId: string, draftId: string, inputIn?:
   assertEditable(draft);
   if (draft.status === "scheduled") throw new Error("予約中の投稿案は作り直せません。先に予約を取り消してください");
   const saved = (draft.input ?? {}) as Partial<DraftInput>;
-  const input: DraftInput = inputIn ?? { theme: draft.theme, concern: saved.concern ?? "", message: saved.message ?? "", experience: saved.experience, offer: saved.offer };
+  const input: DraftInput = inputIn ?? { theme: draft.theme, concern: saved.concern ?? "", message: saved.message ?? "", experience: saved.experience, offer: saved.offer, focus: saved.focus };
   const handoff = await getHandoffContext(userId, { researchId: draft.sourceResearchId ?? undefined, reportId: draft.sourceReportId ?? undefined });
   const [d] = await callDrafts(userId, input, [draft.pattern], handoff);
   const ctx = await getCheckContext(userId);

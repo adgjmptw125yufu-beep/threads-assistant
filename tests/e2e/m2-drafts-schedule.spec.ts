@@ -4,8 +4,10 @@ import { execSync } from "node:child_process";
 const TEST_DB = process.env.TEST_DATABASE_URL ?? "postgresql://app:app@localhost:5432/threads_assistant_test";
 const sql = (q: string) => execSync(`psql -q -t -A "${TEST_DB}" -c "SET client_min_messages = warning; ${q.replace(/"/g, '\\"')}"`).toString().trim();
 
-test.beforeEach(() => {
+test.beforeEach(async ({ request }) => {
   sql(`TRUNCATE "User", "DeletionRequest" CASCADE`);
+  // モックの Threads API の状態もテストごとに消す
+  expect((await request.post("/api/test/reset-mock")).ok()).toBe(true);
 });
 
 async function onboard(page: Page) {

@@ -17,11 +17,13 @@
   --danger: #dc2626;
 
   /* 5つの投稿パターンの色 */
-  --pat-hook: #f2655a;
-  --pat-empathy: #f59e8b;
-  --pat-question: #4fb3e8;
-  --pat-howto: #2bb39a;
-  --pat-story: #9b7be0;
+  --pat-hook: #ec4647;
+  --pat-empathy: #f2a600;
+  --pat-question: #257de0;
+  --pat-howto: #008a17;
+  --pat-story: #6a4ce2;
+  /* グラフの1系列目（フォロワー推移など） */
+  --viz-1: #257de0;
 }
 
 @theme inline {

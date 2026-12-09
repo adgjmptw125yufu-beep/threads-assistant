@@ -95,6 +95,10 @@ model ThreadsAccount {
   fetchMode           FetchMode @default(manual)
   needsReauth         Boolean   @default(false)
   lastRefreshError    String?
+  /// 過去投稿の取り込み・指標の保存を最後に行った時刻と、そのときのエラー
+  postsImportedAt     DateTime?
+  insightsSyncedAt    DateTime?
+  lastSyncError       String?
   connectedAt         DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -328,6 +332,9 @@ model OwnPost {
   pattern       PostPattern?
   /// ai | user | schedule
   patternSource String?
+  /// AIが分類した理由（1文）
+  patternReason String?
+  isQuotePost   Boolean      @default(false)
   fromSchedule  Boolean      @default(false)
   createdAt     DateTime     @default(now())
 

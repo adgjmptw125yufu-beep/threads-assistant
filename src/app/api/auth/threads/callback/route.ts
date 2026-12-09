@@ -1,10 +1,11 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { env } from "@/lib/env";
 import { createSession } from "@/lib/auth/session";
 import { connectAccountFromCode } from "@/lib/threads/tokens";
 import { ThreadsApiError } from "@/lib/threads";
 import { prisma } from "@/lib/db";
+import { syncAccount } from "@/lib/insights/sync";
 
 export const runtime = "nodejs";
 
@@ -27,6 +28,9 @@ export async function GET(req: NextRequest) {
   try {
     const userId = await connectAccountFromCode(code);
     await createSession(userId);
+    // 初めての連携なら、過去の投稿と指標の取り込みを裏で始める（失敗しても連携は成功扱い。毎日のジョブで続きを取る）
+    const account = await prisma.threadsAccount.findUnique({ where: { userId }, select: { postsImportedAt: true } });
+    if (account && !account.postsImportedAt) after(() => syncAccount(userId).then(() => undefined));
     const concept = await prisma.conceptProfile.findUnique({ where: { userId } });
     return NextResponse.redirect(new URL(concept ? "/dashboard" : "/onboarding/concept", env().APP_URL));
   } catch (e) {

@@ -36,6 +36,7 @@ const inputSchema = z.object({
   message: z.string().trim().min(1, "伝えたいことを入力してください").max(500),
   experience: z.string().trim().max(1000).optional().transform((v) => v || undefined),
   offer: z.string().trim().max(300).optional().transform((v) => v || undefined),
+  focus: z.string().trim().max(600).optional().transform((v) => v || undefined),
   researchId: z.string().optional().transform((v) => v || undefined),
   reportId: z.string().optional().transform((v) => v || undefined),
 });

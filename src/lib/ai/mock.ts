@@ -161,7 +161,96 @@ export function runMockTask(name: string, vars: Vars): unknown {
     }
     case "post-rewrite":
       return mockRewrite(vars);
+    case "pattern-classify":
+      return {
+        items: ((vars.post_list as { id: string; text: string }[]) ?? []).map((p) => {
+          const pattern = mockClassify(p.text);
+          return { id: p.id, pattern, reason: `（モック）本文の特徴から${pattern}と判断しました` };
+        }),
+      };
+    case "improvement-report":
+      return mockReport(vars);
     default:
       throw new Error(`No mock for AI task: ${name}`);
   }
+}
+
+/** モック用の簡単な分類（本物はAIが判断する） */
+export function mockClassify(text: string): PatternKey {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const first = lines[0] ?? "";
+  if (/[①②③]|^\s*[0-9]+[.．)]/m.test(text)) return "howto";
+  if (/(以前|前のわたし|になる前|年前|きっかけ)/.test(text)) return "story";
+  if (/(どっち|何分|何年|ですか？|派？)/.test(first) || /コメントで教えて/.test(text)) return "question";
+  if (/(ありますよね|ませんか|日|瞬間)/.test(first) || /わかる|同じように感じ/.test(text)) return "empathy";
+  return "hook";
+}
+
+interface ReportVars {
+  metrics_summary_json?: {
+    sample?: { posts: number; tentative: boolean };
+    patterns?: { pattern: PatternKey; label: string; posts: number; engagementRate: number | null; avgViews: number | null }[];
+    top_posts?: { post_id: string; hook: string; views: number; engagementRate: number | null }[];
+    bottom_posts?: { post_id: string; hook: string; views: number; engagementRate: number | null }[];
+    timing?: { best_slots?: string[] };
+    overview?: { engagementRate: number | null; avgViews: number | null; followerGrowth: number | null; posts: number };
+  };
+  cross_comparison?: { borrow?: string | null; gaps?: string[] };
+}
+
+const pct = (r: number | null | undefined) => (r == null ? "—" : `${(r * 100).toFixed(1)}%`);
+
+function mockReport(varsIn: Record<string, unknown>) {
+  const v = varsIn as ReportVars;
+  const d = v.metrics_summary_json ?? {};
+  const tentative = d.sample?.tentative ?? true;
+  const conf = tentative ? "仮説" : "根拠あり";
+  const top = d.top_posts?.[0];
+  const bottom = d.bottom_posts?.[0];
+  const pats = (d.patterns ?? []).filter((p) => p.posts > 0).sort((a, b) => (b.engagementRate ?? 0) - (a.engagementRate ?? 0));
+  const best = pats[0];
+  const worst = pats[pats.length - 1];
+  const slots = d.timing?.best_slots?.length ? d.timing.best_slots : ["火 21:00", "木 12:15", "土 21:00"];
+  const o = d.overview;
+  return {
+    summary: `今期は${o?.posts ?? 0}件投稿し、平均表示回数は${Math.round(o?.avgViews ?? 0)}回、エンゲージメント率は${pct(o?.engagementRate)}でした。${best ? `${best.label}が${pct(best.engagementRate)}でいちばん反応を集めています。` : ""}`,
+    wins: top ? [{ point: `「${top.hook}」がよく読まれた`, post_id: top.post_id, evidence: `表示回数${top.views}回・エンゲージメント率${pct(top.engagementRate)}` }] : [],
+    losses: bottom ? [{ point: `「${bottom.hook}」は反応が少なかった`, post_id: bottom.post_id, evidence: `表示回数${bottom.views}回・エンゲージメント率${pct(bottom.engagementRate)}` }] : [],
+    improvements: [
+      {
+        what: best ? `${best.label}の投稿を週2回に増やす` : "5パターンを1回ずつ試す",
+        why: best ? `${best.label}のエンゲージメント率が${pct(best.engagementRate)}で最も高いため` : "まだ比べられるデータが少ないため",
+        how: "同じテーマで、1行目だけ変えた投稿を2つ作って比べる",
+        metric: "エンゲージメント率",
+        evidence: best ? `${best.label} ${pct(best.engagementRate)}（${best.posts}件）` : `投稿数${o?.posts ?? 0}件`,
+        confidence: conf,
+      },
+      {
+        what: "1行目に数字を入れる",
+        why: "上位の投稿のフックに数字が入っていることが多いため",
+        how: "「3つのコツ」「30秒」のように、1行目に具体的な数字を1つ入れる",
+        metric: "表示回数",
+        evidence: top ? `上位投稿の表示回数${top.views}回` : "上位投稿のデータ待ち",
+        confidence: conf,
+      },
+      {
+        what: `${slots[0]}の時間帯に投稿を寄せる`,
+        why: "この時間帯の平均エンゲージメント率が高いため",
+        how: "来週の投稿のうち2件をこの時間帯に予約する",
+        metric: "エンゲージメント率",
+        evidence: `よく反応された時間帯: ${slots.slice(0, 2).join("、")}`,
+        confidence: conf,
+      },
+    ],
+    borrow_gap_review: [
+      ...(v.cross_comparison?.borrow ? [{ kind: "借りる型" as const, item: v.cross_comparison.borrow, status: "未試行" as const, result: "まだ試せていません。来週1回試しましょう" }] : []),
+      ...((v.cross_comparison?.gaps ?? []).slice(0, 2).map((g) => ({ kind: "空いているところ" as const, item: g, status: "未試行" as const, result: "まだ試せていません" }))),
+    ],
+    next_week_plan: [
+      { pattern: (best?.pattern ?? "howto") as PatternKey, count: 2, suggested_slots: slots.slice(0, 2), theme_hint: "昼休みにできる肩こりケア" },
+      { pattern: (worst && worst !== best ? worst.pattern : "empathy") as PatternKey, count: 1, suggested_slots: [slots[2] ?? slots[0]], theme_hint: "夕方の肩の重さ" },
+      { pattern: "question" as PatternKey, count: 1, suggested_slots: [slots[1] ?? slots[0]], theme_hint: "ストレッチは朝派？夜派？" },
+      { pattern: "story" as PatternKey, count: 1, suggested_slots: [slots[0]], theme_hint: "整体師になったきっかけ" },
+    ],
+  };
 }

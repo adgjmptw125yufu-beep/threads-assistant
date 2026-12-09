@@ -41,6 +41,36 @@ export interface PublishingLimit {
   replyQuotaTotal: number | null;
 }
 
+/** 自分の投稿（GET /{user-id}/threads） */
+export interface ThreadsPost {
+  id: string;
+  media_type: string;
+  text?: string;
+  permalink?: string;
+  timestamp: string;
+  is_quote_post?: boolean;
+}
+
+/** 投稿ごとのインサイト（GET /{media-id}/insights）。views・shares は公式で「開発中の指標」 */
+export interface PostInsights {
+  views: number;
+  likes: number;
+  replies: number;
+  reposts: number;
+  quotes: number;
+  shares: number;
+}
+
+/** アカウントのインサイト（GET /{user-id}/threads_insights）。views はプロフィールの表示回数 */
+export interface UserInsights {
+  views: number | null;
+  likes: number | null;
+  replies: number | null;
+  reposts: number | null;
+  quotes: number | null;
+  clicks: number | null;
+}
+
 /**
  * Threads API の操作をまとめたインターフェース。
  * 本番用（real）と開発・テスト用（mock）の実装を差し替えられるようにする。
@@ -68,4 +98,14 @@ export interface ThreadsClient {
   publishContainer(token: string, threadsUserId: string, creationId: string): Promise<{ id: string }>;
   /** 投稿・返信の残り枠 */
   getPublishingLimit(token: string, threadsUserId: string): Promise<PublishingLimit>;
+
+  // ── 分析（M3） ──
+  /** 自分の投稿を新しい順に1ページ分（after はページ送りのカーソル） */
+  listMyPosts(token: string, threadsUserId: string, opts?: { after?: string; since?: Date; limit?: number }): Promise<{ posts: ThreadsPost[]; after: string | null }>;
+  /** 投稿ごとのインサイト */
+  getPostInsights(token: string, mediaId: string): Promise<PostInsights>;
+  /** アカウントの期間合計（since〜until） */
+  getUserInsights(token: string, threadsUserId: string, since: Date, until: Date): Promise<UserInsights>;
+  /** 現在のフォロワー数（期間を指定できないため、毎日保存して推移を作る） */
+  getFollowersCount(token: string, threadsUserId: string): Promise<number | null>;
 }

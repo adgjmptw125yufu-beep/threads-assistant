@@ -31,6 +31,7 @@ export default defineConfig({
       CRON_SECRET: "e2e-cron",
       AI_PROVIDER: "mock",
       NEXT_DIST_DIR: ".next-e2e",
+      E2E_TEST_HOOKS: "1",
     },
   },
 });

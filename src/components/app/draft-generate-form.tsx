@@ -6,15 +6,28 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { Sparkles } from "lucide-react";
 
-export function DraftGenerateForm({ defaultOffer, researchId, reportId }: { defaultOffer: string | null; researchId?: string | null; reportId?: string | null }) {
+export function DraftGenerateForm({
+  defaultOffer,
+  researchId,
+  reportId,
+  defaultTheme,
+  focus,
+}: {
+  defaultOffer: string | null;
+  researchId?: string | null;
+  reportId?: string | null;
+  defaultTheme?: string;
+  focus?: string | null;
+}) {
   const [state, action, pending] = useActionState<GenerateState, FormData>(generateDraftsAction, {});
   return (
     <form action={action} className="space-y-4">
       {researchId && <input type="hidden" name="researchId" value={researchId} />}
       {reportId && <input type="hidden" name="reportId" value={reportId} />}
+      {focus && <input type="hidden" name="focus" value={focus} />}
       <div className="space-y-1.5">
         <Label htmlFor="theme">テーマ（必須）</Label>
-        <Input id="theme" name="theme" required maxLength={200} placeholder="例: 座り方で変わる肩こり" />
+        <Input id="theme" name="theme" required maxLength={200} defaultValue={defaultTheme} placeholder="例: 座り方で変わる肩こり" />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="concern">ターゲットの悩み（必須）</Label>
