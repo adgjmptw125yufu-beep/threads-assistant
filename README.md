@@ -123,6 +123,7 @@ E2Eテストのときだけ、モックの状態を空に戻す `POST /api/test/
 | 変数 | 必須 | 説明 |
 |---|---|---|
 | `DATABASE_URL` | ○ | PostgreSQL の接続文字列（Neon は pooled 接続のURL） |
+| `DIRECT_URL` | 本番 | Neon の直接接続URL。Vercel のビルドでテーブルを作るときに使う |
 | `APP_URL` | ○ | アプリの公開URL（リダイレクトやデータ削除の確認URLに使う） |
 | `THREADS_API_MODE` | ○ | `mock`（開発用）または `real` |
 | `THREADS_API_BASE` / `THREADS_API_VERSION` | | 既定値は `https://graph.threads.com` と `v1.0` |
@@ -211,8 +212,8 @@ APIを使わないので、次の2つは自動ではなくなります。
 
 ### 本番（Vercel ＋ Neon ＋ QStash）
 
-1. Neon でDBを作り、`DATABASE_URL` を設定 → `npm run db:deploy`
-2. Vercel にデプロイし、環境変数を設定
+1. Neon でDBを作り、`DATABASE_URL`（pooled）と `DIRECT_URL`（直接接続）を Vercel に設定する
+2. Vercel にデプロイする（ビルド時の `vercel-build` が `prisma migrate deploy` でテーブルを作る）
 3. Upstash のコンソールで、QStash のスケジュールを5つ作る
    - `POST https://<ドメイン>/api/jobs/refresh-tokens`、cron `17 3 * * *`（1日1回）
    - `POST https://<ドメイン>/api/jobs/publish`、cron `*/15 * * * *`（15分ごとの見回り）
