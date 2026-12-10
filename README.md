@@ -129,7 +129,7 @@ E2Eテストのときだけ、モックの状態を空に戻す `POST /api/test/
 | `THREADS_API_BASE` / `THREADS_API_VERSION` | | 既定値は `https://graph.threads.com` と `v1.0` |
 | `THREADS_AUTH_URL` | | 既定値は `https://threads.com/oauth/authorize` |
 | `THREADS_APP_ID` / `THREADS_APP_SECRET` | real で必須 | Metaアプリの Threads App ID と App secret |
-| `THREADS_REDIRECT_URI` | ○ | Metaに登録したコールバックURLと完全に一致させる |
+| `THREADS_REDIRECT_URI` | | Metaに登録したコールバックURLと完全に一致させる。空なら `APP_URL` ＋ `/api/auth/threads/callback` |
 | `THREADS_SCOPES` | | 連携時にお願いする権限（カンマ区切り） |
 | `TOKEN_ENC_KEY` | ○ | アクセストークンを AES-256-GCM で暗号化する鍵（32バイト。base64 または 64文字の hex） |
 | `SESSION_SECRET` | ○ | セッションcookieの署名鍵（32文字以上） |

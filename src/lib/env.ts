@@ -12,7 +12,8 @@ const schema = z.object({
   THREADS_AUTH_URL: z.string().url().default("https://threads.com/oauth/authorize"),
   THREADS_APP_ID: z.string().default(""),
   THREADS_APP_SECRET: z.string().default(""),
-  THREADS_REDIRECT_URI: z.string().default("http://localhost:3000/api/auth/threads/callback"),
+  /** 未設定なら APP_URL から作る（APP_URL + /api/auth/threads/callback） */
+  THREADS_REDIRECT_URI: z.string().default(""),
   THREADS_SCOPES: z
     .string()
     .default(
@@ -45,7 +46,10 @@ export function env(): Env {
     const names = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
     throw new Error(`Invalid environment variables: ${names}`);
   }
-  cached = parsed.data;
+  const data = parsed.data;
+  data.APP_URL = data.APP_URL.replace(/\/+$/, "");
+  if (!data.THREADS_REDIRECT_URI.trim()) data.THREADS_REDIRECT_URI = `${data.APP_URL}/api/auth/threads/callback`;
+  cached = data;
   return cached;
 }
 
