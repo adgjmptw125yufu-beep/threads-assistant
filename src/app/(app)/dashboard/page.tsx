@@ -1,3 +1,4 @@
+import { aiProvider } from "@/lib/ai/provider";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
@@ -15,6 +16,8 @@ import { markNotificationsReadAction } from "@/server/draft-actions";
 import { CheckCircle2, Circle } from "lucide-react";
 import { LoopCard } from "@/components/app/loop-card";
 import { loadLoopFacts } from "@/lib/loop/status";
+import { taskLabel } from "@/lib/ai/registry";
+import { Prisma } from "@prisma/client";
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -41,6 +44,7 @@ export default async function DashboardPage() {
   const latestImprovement = (latestReport?.content as unknown as ReportContent | undefined)?.improvements?.[0];
 
   const loopFacts = await loadLoopFacts(user.id);
+  const aiPending = await prisma.aiRequest.findMany({ where: { userId: user.id, status: "pending", resume: { not: Prisma.DbNull } }, orderBy: { createdAt: "desc" }, take: 3 });
   const finalizedComparison = await prisma.crossComparison.count({ where: { research: { userId: user.id }, finalizedAt: { not: null } } });
 
   const todos = [
@@ -87,6 +91,19 @@ export default async function DashboardPage() {
                 </p>
               )}
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {aiPending.length > 0 && (
+        <Card data-testid="ai-pending">
+          <CardContent className="flex flex-wrap items-center gap-3 p-4 text-sm">
+            <span className="font-semibold">途中のAIへの依頼</span>
+            {aiPending.map((r) => (
+              <Link key={r.id} href={`/ai/${r.id}`} className="text-coral hover:underline">
+                {taskLabel(r.task)}（{formatTz(r.createdAt, user.timezone, "M/d HH:mm")}）
+              </Link>
+            ))}
           </CardContent>
         </Card>
       )}
@@ -158,7 +175,7 @@ export default async function DashboardPage() {
                 </div>
               </>
             ) : (
-              <p className="text-muted-foreground">まだレポートがありません。投稿を取り込むと、毎週自動で作られます。</p>
+              <p className="text-muted-foreground">{aiProvider() === "manual" ? "まだレポートがありません。毎週お知らせするので、レポート画面から作ってください。" : "まだレポートがありません。投稿を取り込むと、毎週自動で作られます。"}</p>
             )}
           </CardContent>
         </Card>

@@ -1,5 +1,7 @@
 "use server";
 
+import { goToManualAi } from "./ai-flow";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -56,6 +58,7 @@ export async function generateDraftsAction(_prev: GenerateState, formData: FormD
   try {
     batchId = await generateDraftBatch(userId, input, { researchId, reportId });
   } catch (e) {
+    await goToManualAi(e, "drafts.generate", { input, opts: { researchId, reportId } });
     return { error: errorText(e) };
   }
   revalidatePath("/drafts");
@@ -70,6 +73,7 @@ export async function regenerateDraftAction(formData: FormData) {
   try {
     await regenerateDraft(userId, draftId);
   } catch (e) {
+    await goToManualAi(e, "drafts.regenerate", { draftId, back });
     error = errorText(e);
   }
   revalidatePath(back);
@@ -146,16 +150,18 @@ export async function rewriteDraftAction(edit: DraftEdit, instruction: string): 
   const parsed = editSchema.safeParse(edit);
   const ins = instruction.trim().slice(0, 200);
   if (!parsed.success || !ins) return { ok: false, error: "入力を確認してください" };
+  const instructionText = (INSTRUCTIONS as readonly string[]).includes(ins) ? ins : `ユーザーの指示: ${ins}`;
   try {
     const draft = await loadEditable(userId, edit.draftId);
     const r = await rewriteDraft(
       userId,
       { pattern: draft.pattern as PatternKey, body: edit.body, continuation: edit.continuation, ctaText: edit.ctaText, emphasisNote: draft.emphasisNote },
-      (INSTRUCTIONS as readonly string[]).includes(ins) ? ins : `ユーザーの指示: ${ins}`,
+      instructionText,
     );
     // 書き換えは画面に反映するだけ。保存はユーザーが「保存」したとき
     return { ok: true, body: r.draft.body, continuation: r.draft.continuation, ctaText: r.draft.cta.text, changeNote: r.changeNote, checks: r.checks };
   } catch (e) {
+    await goToManualAi(e, "drafts.rewrite", { edit: parsed.data, instruction: instructionText });
     return { ok: false, error: errorText(e) };
   }
 }

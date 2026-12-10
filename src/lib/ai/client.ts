@@ -5,6 +5,8 @@ import { env } from "@/lib/env";
 import { AiError } from "./errors";
 import { renderPrompt } from "./prompts";
 import { runMockTask } from "./mock";
+import { aiProvider } from "./provider";
+import { createManualRequest, takeManualAnswer, AiManualPending } from "./manual";
 
 /**
  * AI呼び出しの共通入口。
@@ -15,6 +17,8 @@ import { runMockTask } from "./mock";
 export interface AiTask<S extends z.ZodType> {
   /** prompts/<name>.md */
   name: string;
+  /** コピー＆貼り付けモードで、依頼を誰のものとして保存するか */
+  userId: string;
   vars: Record<string, unknown>;
   schema: S;
   /** スキーマだけでは表せない検証（件数など）。問題があればメッセージを返す */
@@ -66,8 +70,9 @@ async function callClaude<S extends z.ZodType>(task: AiTask<S>, prompt: string, 
 }
 
 export async function runAiTask<S extends z.ZodType>(task: AiTask<S>): Promise<z.infer<S>> {
-  const e = env();
-  if (e.AI_PROVIDER === "mock") {
+  const provider = aiProvider();
+  if (provider === "manual") return runManualTask(task);
+  if (provider === "mock") {
     const out = task.schema.parse(runMockTask(task.name, task.vars));
     const problem = task.validate?.(out);
     if (problem) throw new AiError("invalid_output", problem);
@@ -96,4 +101,25 @@ export async function runAiTask<S extends z.ZodType>(task: AiTask<S>): Promise<z
     }
   }
   throw new AiError("invalid_output", feedback ?? "invalid output");
+}
+
+/**
+ * コピー＆貼り付けモード: 貼り戻された回答があればそれを検証して使い、なければ依頼を作って止める。
+ * 検証に通らなければ、問題点を書き足した依頼を作り直す（APIのときの「1回作り直す」と同じ）。
+ */
+async function runManualTask<S extends z.ZodType>(task: AiTask<S>): Promise<z.infer<S>> {
+  const provided = takeManualAnswer(task.name);
+  let feedback: string | null = null;
+  if (provided) {
+    const parsed = task.schema.safeParse(provided.value);
+    if (parsed.success) {
+      feedback = task.validate?.(parsed.data) ?? null;
+      if (!feedback) return parsed.data;
+    } else {
+      feedback = "出力が指定のJSONの形に合っていませんでした（項目の名前・種類を、指示のとおりにしてください）。";
+    }
+  }
+  const prompt = await renderPrompt(task.name, task.vars);
+  const id = await createManualRequest(task.userId, task.name, prompt, task.vars, feedback);
+  throw new AiManualPending(id);
 }

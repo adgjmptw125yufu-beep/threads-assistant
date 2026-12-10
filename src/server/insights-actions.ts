@@ -1,5 +1,7 @@
 "use server";
 
+import { goToManualAi } from "./ai-flow";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
@@ -58,6 +60,7 @@ export async function generateReportAction(_prev: ReportState, formData: FormDat
   try {
     id = (await generateReport(userId, { trigger: "manual", days })).id;
   } catch (e) {
+    await goToManualAi(e, "report.generate", { days });
     if (e instanceof ReportError) return { error: e.message };
     if (e instanceof AiError) return { error: aiErrorMessage(e) };
     console.error("[report] failed", e instanceof Error ? e.name : "unknown");
@@ -93,6 +96,7 @@ export async function summarizeRepliesAction(formData: FormData) {
   try {
     await summarizeReplies(userId, postId);
   } catch (e) {
+    await goToManualAi(e, "replies.summarize", { postId });
     redirect(withParam(to, "error", replyErr(e)));
   }
   revalidatePath(to);

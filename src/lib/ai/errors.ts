@@ -1,4 +1,4 @@
-export type AiErrorKind = "limit" | "invalid_output" | "refusal" | "api" | "config";
+export type AiErrorKind = "limit" | "invalid_output" | "refusal" | "api" | "config" | "manual";
 
 export class AiError extends Error {
   constructor(
@@ -19,6 +19,8 @@ export function aiErrorMessage(e: unknown): string {
         return "AIの出力が形式に合わず、作り直しても直りませんでした。もう一度お試しください。";
       case "refusal":
         return "AIがこの内容の作成を断りました。テーマや表現を変えてお試しください。";
+      case "manual":
+        return "AIへの依頼を作りました。依頼文をコピーして claude.ai に貼り、答えを貼り戻してください。";
       case "config":
         return "AIの設定（APIキーなど）が不足しています。管理者に確認してください。";
       default:

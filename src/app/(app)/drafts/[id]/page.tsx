@@ -16,11 +16,15 @@ import { cancelScheduleAction } from "@/server/draft-actions";
 
 export const maxDuration = 120;
 
-export default async function DraftPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function DraftPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ rewrite?: string }> }) {
   const user = await requireUser();
   const { id } = await params;
+  const sp0 = await searchParams;
   const draft = await prisma.postDraft.findFirst({ where: { id, userId: user.id }, include: { schedule: true } });
   if (!draft) notFound();
+  // コピー＆貼り付けモードで戻ってきた書き直し（本人の依頼のものだけ）
+  const rewriteReq = sp0.rewrite ? await prisma.aiRequest.findFirst({ where: { id: sp0.rewrite, userId: user.id, task: "post-rewrite", status: "done" } }) : null;
+  const pendingRewrite = (rewriteReq?.output as { body: string; continuation: string[]; ctaText: string; changeNote: string } | null) ?? null;
   const p = getPattern(draft.pattern);
   const tz = user.timezone;
   const now = new Date();
@@ -100,6 +104,8 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
         defaultRunAt={slotList[0]?.value ?? toLocal(new Date(now.getTime() + 3600_000))}
         minRunAt={toLocal(new Date(now.getTime() + 2 * 60_000))}
         timezone={tz}
+        pendingRewrite={pendingRewrite}
+        key={rewriteReq?.id ?? "editor"}
       />
     </div>
   );

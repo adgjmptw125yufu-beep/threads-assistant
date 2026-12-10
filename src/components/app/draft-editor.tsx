@@ -26,6 +26,8 @@ export interface EditorProps {
   defaultRunAt: string;
   minRunAt: string;
   timezone: string;
+  /** コピー＆貼り付けモードで戻ってきた書き直し（まだ保存していない） */
+  pendingRewrite?: { body: string; continuation: string[]; ctaText: string; changeNote: string } | null;
 }
 
 const CHIPS = ["もっと短く", "共感を強く", "フックを強く", "具体例を足す"];
@@ -42,14 +44,17 @@ function Counter({ text }: { text: string }) {
 export function DraftEditor(props: EditorProps) {
   const router = useRouter();
   const p = getPattern(props.pattern);
-  const [body, setBody] = useState(props.body);
-  const [continuation, setContinuation] = useState<string[]>(props.continuation);
-  const [ctaText, setCtaText] = useState(props.ctaText);
+  const rw = props.pendingRewrite;
+  const [body, setBody] = useState(rw?.body ?? props.body);
+  const [continuation, setContinuation] = useState<string[]>(rw?.continuation ?? props.continuation);
+  const [ctaText, setCtaText] = useState(rw?.ctaText ?? props.ctaText);
   const [isMadeWithAi, setIsMadeWithAi] = useState(props.isMadeWithAi);
   const [runAt, setRunAt] = useState(props.defaultRunAt);
   const [instruction, setInstruction] = useState("");
-  const [message, setMessage] = useState<{ kind: "ok" | "error" | "info"; text: string } | null>(null);
-  const [dirty, setDirty] = useState(false);
+  const [message, setMessage] = useState<{ kind: "ok" | "error" | "info"; text: string } | null>(
+    rw ? { kind: "ok", text: `AIが書き直しました: ${rw.changeNote}（まだ保存されていません）` } : null,
+  );
+  const [dirty, setDirty] = useState(!!rw);
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
 

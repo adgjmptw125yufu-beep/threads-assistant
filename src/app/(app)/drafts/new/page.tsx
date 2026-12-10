@@ -6,6 +6,7 @@ import { getPattern } from "@/lib/patterns";
 import type { ReportContent } from "@/lib/insights/report";
 import { getHandoffContext } from "@/lib/drafts/service";
 import { aiUsageToday } from "@/lib/ai/usage";
+import { aiProvider } from "@/lib/ai/provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DraftGenerateForm } from "@/components/app/draft-generate-form";
 import { PatternTable } from "@/components/pattern-pill";
@@ -55,7 +56,9 @@ export default async function NewDraftPage({ searchParams }: { searchParams: Pro
               focus={focus}
             />
             <p className="mt-3 text-xs text-muted-foreground">
-              今日のAI利用: {usage.used} / {usage.limit} 回
+              {aiProvider() === "manual"
+                ? "AIへの依頼は、依頼文をコピーして claude.ai に貼る方式です（APIを使わないので費用はかかりません）"
+                : `今日のAI利用: ${usage.used} / ${usage.limit} 回`}
             </p>
           </CardContent>
         </Card>

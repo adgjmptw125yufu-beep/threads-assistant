@@ -1,5 +1,7 @@
 "use server";
 
+import { goToManualAi } from "./ai-flow";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -258,6 +260,7 @@ export async function draftAnalysisAction(fd: FormData) {
     await draftAnalysis(userId, String(fd.get("postId") ?? ""));
     msg = "AIの下書きを作りました。内容を確かめて、直してから保存してください";
   } catch (e) {
+    await goToManualAi(e, "research.draftAnalysis", { postId: String(fd.get("postId") ?? ""), researchId, back });
     redirect(withParam(back, "error", errorText(e)));
   }
   refresh(researchId);
@@ -273,6 +276,7 @@ export async function draftAllAnalysesAction(fd: FormData) {
   try {
     n = await draftAllAnalyses(userId, researchId);
   } catch (e) {
+    await goToManualAi(e, "research.draftAll", { researchId });
     error = errorText(e);
   }
   refresh(researchId);
@@ -340,6 +344,7 @@ export async function compareAnalysisAction(fd: FormData) {
   try {
     await compareAnalysisWithAi(userId, String(fd.get("postId") ?? ""));
   } catch (e) {
+    await goToManualAi(e, "research.compareAnalysis", { postId: String(fd.get("postId") ?? ""), researchId: String(fd.get("researchId") ?? ""), back });
     redirect(withParam(back, "error", errorText(e)));
   }
   refresh(String(fd.get("researchId") ?? ""));
@@ -355,6 +360,7 @@ export async function draftComparisonAction(fd: FormData) {
   try {
     await draftComparison(userId, researchId);
   } catch (e) {
+    await goToManualAi(e, "research.draftComparison", { researchId });
     redirect(withParam(back, "error", errorText(e)));
   }
   refresh(researchId);
@@ -399,6 +405,7 @@ export async function compareComparisonAction(fd: FormData) {
   try {
     await compareComparisonWithAi(userId, researchId);
   } catch (e) {
+    await goToManualAi(e, "research.compareComparison", { researchId });
     redirect(withParam(back, "error", errorText(e)));
   }
   refresh(researchId);

@@ -4,6 +4,8 @@ import { ClassifyOutputSchema } from "@/lib/ai/schemas";
 import { consumeAiQuota } from "@/lib/ai/usage";
 import { AiError } from "@/lib/ai/errors";
 import { patternsAsMarkdownTable, type PatternKey } from "@/lib/patterns";
+import { aiProvider } from "@/lib/ai/provider";
+import { ruleClassify } from "@/lib/pattern-rules";
 
 /**
  * 自分の投稿を5パターンに分類する（仕様 7.1）。
@@ -23,6 +25,15 @@ export async function classifyUnlabeled(userId: string, opts: { limit?: number }
   });
   const targets = posts.filter((p) => p.text && p.text.trim());
   let done = 0;
+  // コピー＆貼り付けモード: 毎日のジョブで自動に分類するため、AIではなく決まりごとで分ける（あとで手で直せる）
+  if (aiProvider() === "manual") {
+    for (const p of targets) {
+      const r = ruleClassify(p.text!);
+      const res = await prisma.ownPost.updateMany({ where: { id: p.id, pattern: null }, data: { pattern: r.pattern, patternSource: "rule", patternReason: r.reason } });
+      done += res.count;
+    }
+    return done;
+  }
   for (let i = 0; i < targets.length; i += CLASSIFY_BATCH) {
     const chunk = targets.slice(i, i + CLASSIFY_BATCH);
     try {
@@ -33,6 +44,7 @@ export async function classifyUnlabeled(userId: string, opts: { limit?: number }
     }
     const ids = new Set(chunk.map((p) => p.id));
     const out = await runAiTask({
+      userId,
       name: "pattern-classify",
       schema: ClassifyOutputSchema,
       maxTokens: 8000,

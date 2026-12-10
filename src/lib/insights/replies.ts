@@ -124,6 +124,7 @@ export async function summarizeReplies(userId: string, postId: string): Promise<
   const sample = replies.slice(0, MAX_REPLIES_FOR_AI);
   await consumeAiQuota(userId);
   const out = await runAiTask({
+    userId,
     name: "reply-summary",
     schema: ReplySummaryOutputSchema,
     vars: {

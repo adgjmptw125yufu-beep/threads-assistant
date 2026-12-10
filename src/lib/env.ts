@@ -24,7 +24,11 @@ const schema = z.object({
   QSTASH_TOKEN: z.string().default(""),
   QSTASH_CURRENT_SIGNING_KEY: z.string().default(""),
   QSTASH_NEXT_SIGNING_KEY: z.string().default(""),
-  AI_PROVIDER: z.enum(["anthropic", "mock"]).default("mock"),
+  /**
+   * manual: APIを呼ばない（既定）。依頼文をコピーして claude.ai に貼り、答えを貼り戻す。従量課金なし
+   * anthropic: Claude API を呼ぶ（従量課金）。mock: 開発・テスト用
+   */
+  AI_PROVIDER: z.enum(["manual", "anthropic", "mock"]).default("manual"),
   AI_MODEL: z.string().default("claude-sonnet-5-5"),
   ANTHROPIC_API_KEY: z.string().default(""),
 });

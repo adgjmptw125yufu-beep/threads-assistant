@@ -18,12 +18,13 @@
 | M4 | 機能A: 手入力モードの競合分析、横断比較、CSV/xlsx書き出し | ✅ 完了 |
 | M5 | 機能A: APIモード（キーワード検索・プロフィール取得）、キャッシュ、上限管理 | ✅ 完了（実APIは審査後に確認） |
 | M6 | つなぎ込み（ループの追跡・返信の分析）、審査用の資料、E2Eテスト | ✅ 完了 |
+| M7 | 従量課金なしの構成（AIはコピー＆貼り付け方式、無料プランだけで動かす） | ✅ 完了 |
 
 設計の詳細は [`docs/implementation-plan.md`](docs/implementation-plan.md) にあります（公式ドキュメントとの差分もここに記載）。
 
 ## 技術スタック
 
-Next.js 15（App Router）／ TypeScript ／ Tailwind CSS v4 ＋ shadcn/ui 方式のコンポーネント ／ PostgreSQL ＋ Prisma 6 ／ Upstash QStash（ジョブ）／ Anthropic Claude API ／ Vitest ＋ Playwright
+Next.js 15（App Router）／ TypeScript ／ Tailwind CSS v4 ＋ shadcn/ui 方式のコンポーネント ／ PostgreSQL ＋ Prisma 6 ／ Upstash QStash（ジョブ）／ AI: claude.ai へのコピー＆貼り付け（任意で Anthropic Claude API）／ Vitest ＋ Playwright
 
 ---
 
@@ -133,14 +134,47 @@ E2Eテストのときだけ、モックの状態を空に戻す `POST /api/test/
 | `SESSION_SECRET` | ○ | セッションcookieの署名鍵（32文字以上） |
 | `CRON_SECRET` | | `/api/jobs/*` を手動で呼ぶときの Bearer トークン |
 | `QSTASH_TOKEN` / `QSTASH_CURRENT_SIGNING_KEY` / `QSTASH_NEXT_SIGNING_KEY` | 本番で必須 | Upstash QStash（ジョブの起動と署名の検証） |
-| `AI_PROVIDER` | | `mock`（開発用）または `anthropic` |
-| `AI_MODEL` | | 既定値は `claude-sonnet-5-5` |
-| `ANTHROPIC_API_KEY` | anthropic で必須 | Claude API のキー |
+| `AI_PROVIDER` | | `manual`（既定。APIを呼ばない＝従量課金なし）、`mock`（開発用）、`anthropic`（Claude API。**従量課金**） |
+| `AI_MODEL` | | `anthropic` のときのモデル。既定値は `claude-sonnet-5-5` |
+| `ANTHROPIC_API_KEY` | anthropic で必須 | Claude API のキー（manual なら不要） |
 | `RESEND_API_KEY` / `EMAIL_FROM` | | 予約投稿の失敗などをメールでも知らせる（任意。未設定なら画面のお知らせだけ） |
 
-AIの1日の利用回数の上限は、ユーザーごとに `User.aiDailyLimit`（既定値はDBの初期値）で決まります。
+AIの1日の利用回数の上限（`anthropic` のときだけ数える）は、ユーザーごとに `User.aiDailyLimit`（既定値はDBの初期値）で決まります。
 
 > 鍵やトークンをコードやログに書かないでください。`TOKEN_ENC_KEY` を変えると、保存済みのトークンは読めなくなります（全員の再連携が必要になります）。
+
+## 費用（従量課金なしで動かす）
+
+使った分だけ請求される仕組み（従量課金）を、どこにも使わない構成にしています。
+
+| 使うもの | プラン | 月額 | 上限を超えたら |
+|---|---|---|---|
+| Threads API | 公式（無料） | 0円 | 投稿数などの上限で止まる（請求はない） |
+| AI | claude.ai に手で貼る（`AI_PROVIDER=manual`） | 0円（Claude の無料プラン）／ Pro なら定額 | 利用回数の上限で待つだけ（請求はない） |
+| DB | Neon Free | 0円 | 容量の上限を超えると書き込みが止まる（請求はない）。**カードを登録しない** |
+| ジョブ | Upstash QStash Free | 0円 | 1日1,000件まで。このアプリは1日およそ130件 ＋ 予約投稿の件数。**カードを登録しない** |
+| ホスティング | Vercel Hobby | 0円 | 超えると止まる（請求はない）。**ただし Hobby は商用利用不可**（下の注意） |
+| メール通知（任意） | Resend Free | 0円 | 1日100通まで。使わないなら未設定でよい |
+
+> **注意（Vercel）**: Hobby プランは個人の非商用利用だけが認められています。仕事（集客・売上のため）に使うなら、Vercel Pro（月20ドルの定額。使いすぎの上限を設定できる）にするか、自分のPCで動かしてください。
+
+### AIの使い方（コピー＆貼り付け方式）
+
+`AI_PROVIDER=manual`（既定）では、アプリは AI の API を呼びません。代わりに次のように動きます。
+
+1. 「投稿案を作る」などのボタンを押すと、**AIへの依頼ページ**（`/ai/<id>`）に移ります
+2. 「依頼文をコピー」を押し、claude.ai の新しいチャットに貼り付けて送信します
+3. 返ってきた答え（```json の部分）をコピーして、依頼ページに貼り付けます
+4. 形が正しければ、そのまま続きの処理（下書きの保存・レポートの作成など）に進みます。足りないところがあれば、直してほしい点を書き足した依頼文が新しく作られます
+
+途中でやめた依頼は、ダッシュボードの「AIへの依頼（返事待ち）」に残ります。
+
+APIを使わないので、次の2つは自動ではなくなります。
+
+- **自分の投稿のパターン分け**（毎日の取り込み）: AIの代わりに、本文の特徴から決めるルールで分けます（画面では「自動で分類（ルール）」と表示）。手で直すこともできます
+- **週1回の改善レポート**: 自動では作らず、「今週のレポートを作りましょう」というお知らせを出します。レポート画面のボタンから、上の手順で作れます
+
+手間を減らしたいときは `AI_PROVIDER=anthropic` と `ANTHROPIC_API_KEY` を設定すると、今までどおり自動で動きます（**こちらは使った分だけ料金がかかります**）。
 
 ## ジョブ
 
@@ -150,7 +184,7 @@ AIの1日の利用回数の上限は、ユーザーごとに `User.aiDailyLimit`
 | 予約投稿の公開 | `POST /api/jobs/publish` | 予約時刻（QStash の遅延メッセージ）＋ 15分ごとの見回り |
 | 指標の取り込み（毎日） | `POST /api/jobs/sync-insights` | 1日1回。新しい投稿の取り込み、直近30日の投稿の指標、フォロワー数、未分類の投稿のパターン分け、期限切れのAPIキャッシュの削除 |
 | 指標の取り込み（公開後） | `POST /api/jobs/sync-insights`（本文 `{"scope":"checkpoints"}`） | 1時間ごと。公開の1時間後・24時間後・7日後の指標を保存 |
-| 改善レポート | `POST /api/jobs/weekly-report` | 週1回（月曜の朝） |
+| 改善レポート | `POST /api/jobs/weekly-report` | 週1回（月曜の朝）。`manual` のときはレポートを作らず、作成を促すお知らせを出す |
 
 ジョブは何度呼んでも結果が同じになるように作っています。予約投稿は、同時に2つのジョブが動いても1回だけ公開されます（DBの行ロック `FOR UPDATE SKIP LOCKED`）。公開の途中で止まっても、作成済みのコンテナと公開済みの投稿は作り直さず、続きから再開します。
 

@@ -125,6 +125,7 @@ async function callDrafts(userId: string, input: DraftInput, targets: PatternKey
   const recentHooks = await getRecentHooks(userId);
   await consumeAiQuota(userId);
   const out = await runAiTask({
+    userId,
     name: "post-drafts",
     schema: DraftsOutputSchema,
     vars: {
@@ -208,6 +209,7 @@ export async function rewriteDraft(
   const p = getPattern(current.pattern);
   await consumeAiQuota(userId);
   const out = await runAiTask({
+    userId,
     name: "post-rewrite",
     schema: RewriteOutputSchema,
     vars: {

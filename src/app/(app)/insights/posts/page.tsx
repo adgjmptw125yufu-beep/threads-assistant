@@ -16,7 +16,7 @@ import { AlertTriangle } from "lucide-react";
 
 const SORTS = { date: "新しい順", views: "表示回数", er: "エンゲージメント率", reply: "返信率", spread: "拡散率" } as const;
 type SortKey = keyof typeof SORTS;
-const SOURCE: Record<string, string> = { ai: "AIが分類", user: "手で設定", schedule: "予約から" };
+const SOURCE: Record<string, string> = { ai: "AIが分類", rule: "自動で分類（ルール）", user: "手で設定", schedule: "予約から" };
 
 export default async function PostsPage({ searchParams }: { searchParams: Promise<{ period?: string; sort?: string; pattern?: string; enough?: string }> }) {
   const user = await requireUser();

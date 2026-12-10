@@ -72,6 +72,7 @@ model User {
   reports       ImprovementReport[]
   notifications Notification[]
   aiUsage       AiUsage[]
+  aiRequests    AiRequest[]
   quotaLogs     ApiQuotaLog[]
 }
 
@@ -454,4 +455,33 @@ model DeletionRequest {
   status           String
   createdAt        DateTime  @default(now())
   completedAt      DateTime?
+}
+
+// ───────────── AI（コピー＆貼り付けモード） ─────────────
+
+/// AI_PROVIDER=manual のとき、APIを呼ぶ代わりに作る「AIへの依頼」。
+/// 利用者が依頼文を claude.ai に貼り、返ってきたJSONを貼り戻すと、続きの処理（resume）を実行する。
+model AiRequest {
+  id         String    @id @default(cuid())
+  userId     String
+  /// prompts/<task>.md
+  task       String
+  /// claude.ai に貼る依頼文（そのまま貼れる形）
+  prompt     String
+  vars       Json
+  /// 前の回答の問題点（作り直しのとき）
+  feedback   String?
+  /// 続きの処理 { action, args }
+  resume     Json?
+  /// pending | done | canceled
+  status     String    @default("pending")
+  answer     Json?
+  /// 続きの処理の結果のうち、画面に渡すもの（書き直しの案など）
+  output     Json?
+  createdAt  DateTime  @default(now())
+  answeredAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
 }

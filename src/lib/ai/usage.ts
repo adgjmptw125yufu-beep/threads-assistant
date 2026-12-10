@@ -1,6 +1,7 @@
 import { formatInTimeZone } from "date-fns-tz";
 import { prisma } from "@/lib/db";
 import { AiError } from "./errors";
+import { aiProvider } from "./provider";
 
 /** ユーザーのタイムゾーンでの「今日」（DBの @db.Date 用に UTC 0時で表す） */
 export function todayInTz(tz: string, now = new Date()): Date {
@@ -12,6 +13,8 @@ export function todayInTz(tz: string, now = new Date()): Date {
  * 上限を超えていたら AiError("limit")。
  */
 export async function consumeAiQuota(userId: string, count = 1): Promise<{ used: number; limit: number }> {
+  // コピー＆貼り付けモードはAPIを使わない（費用がかからない）ので数えない
+  if (aiProvider() === "manual") return { used: 0, limit: Infinity };
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true, aiDailyLimit: true } });
   const date = todayInTz(user.timezone);
   const row = await prisma.aiUsage.upsert({

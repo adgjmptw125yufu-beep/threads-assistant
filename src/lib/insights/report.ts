@@ -10,6 +10,7 @@ import { getPattern } from "@/lib/patterns";
 import { firstLine } from "@/lib/checks/text";
 import { engagementRate, replyRate, spreadRate } from "@/lib/metrics";
 import { notify } from "@/lib/notify";
+import { aiProvider } from "@/lib/ai/provider";
 import { aggregate, type Agg, bestSlots, GOAL_LABEL, type AnalyzedPost, hookAnalysis, inRange, patternBreakdown, periodOverview, slotLabel, timingHeatmap } from "./analytics";
 import { loadAnalyzedPosts, loadDaily } from "./data";
 
@@ -152,6 +153,7 @@ export async function generateReport(userId: string, opts: { trigger: "weekly" |
 
   await consumeAiQuota(userId);
   const out = await runAiTask({
+    userId,
     name: "improvement-report",
     schema: ReportOutputSchema,
     vars: {
@@ -195,6 +197,16 @@ export async function runWeeklyReports(now = new Date()) {
     const exists = await prisma.improvementReport.findFirst({ where: { userId: u.id, trigger: "weekly", periodStart: start } });
     if (exists) {
       result.skipped++;
+      continue;
+    }
+    // コピー＆貼り付けモードでは自動で作れないので、作るように知らせる（同じ週に1回だけ）
+    if (aiProvider() === "manual") {
+      const told = await prisma.notification.findFirst({ where: { userId: u.id, kind: "weekly_report", createdAt: { gte: start } } });
+      if (told) result.skipped++;
+      else {
+        await notify(u.id, "weekly_report", "今週の改善レポートを作りましょう（依頼文をコピーして claude.ai に貼るだけです）。", "/reports");
+        result.created++;
+      }
       continue;
     }
     try {

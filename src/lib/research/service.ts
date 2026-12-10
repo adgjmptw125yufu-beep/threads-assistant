@@ -296,6 +296,7 @@ async function runPostAnalysis(userId: string, post: Awaited<ReturnType<typeof o
   const concept = await requireConcept(userId);
   await consumeAiQuota(userId);
   return runAiTask({
+    userId,
     name: "post-analysis",
     vars: {
       concept_profile: conceptToPrompt(concept),
@@ -433,6 +434,7 @@ async function runComparison(userId: string, r: LoadedResearch): Promise<Compari
   const posts = evidencePostsOf(r);
   await consumeAiQuota(userId);
   const out = await runAiTask({
+    userId,
     name: "cross-comparison",
     vars: { concept_profile: conceptToPrompt(concept), analyses_json: analysesJson(r) },
     schema: CrossComparisonOutputSchema,

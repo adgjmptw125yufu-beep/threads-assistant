@@ -1,3 +1,4 @@
+import { ruleClassify } from "@/lib/pattern-rules";
 /**
  * 開発・テスト用のモックAI。APIキーなしで画面とロジックを動かすため、
  * 入力（テーマなど）から決まった形の出力を作る。本物のAIの代わりではない。
@@ -196,13 +197,7 @@ export function runMockTask(name: string, vars: Vars): unknown {
 
 /** モック用の簡単な分類（本物はAIが判断する） */
 export function mockClassify(text: string): PatternKey {
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-  const first = lines[0] ?? "";
-  if (/[①②③]|^\s*[0-9]+[.．)]/m.test(text)) return "howto";
-  if (/(以前|前のわたし|になる前|年前|きっかけ)/.test(text)) return "story";
-  if (/(どっち|何分|何年|ですか？|派？)/.test(first) || /コメントで教えて/.test(text)) return "question";
-  if (/(ありますよね|ませんか|日|瞬間)/.test(first) || /わかる|同じように感じ/.test(text)) return "empathy";
-  return "hook";
+  return ruleClassify(text).pattern;
 }
 
 interface ReportVars {
