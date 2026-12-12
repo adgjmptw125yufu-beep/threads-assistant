@@ -1,3 +1,4 @@
+import { aiCostNote } from "@/lib/ai/cost-note";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink, Sparkles } from "lucide-react";
@@ -83,7 +84,7 @@ export default async function AnalysisEditPage({
                   {analysis ? "AIの下書きを作り直す" : "AIで下書きする"}
                 </Button>
                 <span className="text-xs text-muted-foreground">
-                  AIを1回使います（今日 {usage.used}/{usage.limit}）
+                  {aiCostNote(usage)}
                 </span>
               </form>
             )}
@@ -149,7 +150,7 @@ export default async function AnalysisEditPage({
                     {ai ? "AIの見立てを作り直す" : "AIの見立てと比べる"}
                   </Button>
                 </form>
-                <p className="text-xs text-muted-foreground">自分の分析を書き終えたので、AIの見立てと並べて比べられます（AIを1回使います）</p>
+                <p className="text-xs text-muted-foreground">自分の分析を書き終えたので、AIの見立てと並べて比べられます（{aiCostNote()}）</p>
               </CardContent>
             </Card>
           )}

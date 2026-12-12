@@ -1,3 +1,4 @@
+import { aiCostNote } from "@/lib/ai/cost-note";
 import Link from "next/link";
 import { Lock, PenSquare, Sparkles } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
@@ -116,7 +117,7 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
                     {comp ? "AIの下書きを作り直す" : "AIで下書きする"}
                   </Button>
                   <span className="text-xs text-muted-foreground">
-                    AIを1回使います（今日 {usage.used}/{usage.limit}）
+                    {aiCostNote(usage)}
                   </span>
                 </form>
               )}
@@ -167,7 +168,7 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
                       {ai ? "AIの見立てを作り直す" : "AIの見立てと比べる"}
                     </Button>
                   </form>
-                  <p className="text-xs text-muted-foreground">自分で書いた横断比較と、AIの見立てを並べます（AIを1回使います）</p>
+                  <p className="text-xs text-muted-foreground">自分で書いた横断比較と、AIの見立てを並べます（{aiCostNote()}）</p>
                 </CardContent>
               </Card>
             )}

@@ -1,3 +1,4 @@
+import { aiProvider } from "@/lib/ai/provider";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
@@ -18,7 +19,7 @@ export default async function ReportsPage() {
       <Card>
         <CardHeader>
           <CardTitle>レポートを作る</CardTitle>
-          <CardDescription>毎週月曜に、先週分のレポートを自動で作ります。今すぐ作ることもできます（AIを1回使います）。</CardDescription>
+          <CardDescription>{aiProvider() === "manual" ? "毎週月曜に、レポートを作るお知らせが届きます。ここからいつでも作れます（claude.ai にコピー＆貼り付けで頼むので無料です）。" : "毎週月曜に、先週分のレポートを自動で作ります。今すぐ作ることもできます（AIを1回使います）。"}</CardDescription>
         </CardHeader>
         <CardContent>
           <ReportGenerateForm />
