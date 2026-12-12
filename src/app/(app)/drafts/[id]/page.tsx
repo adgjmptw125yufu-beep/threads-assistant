@@ -7,7 +7,8 @@ import { recommendSlots } from "@/lib/publishing/recommend";
 import { getPattern } from "@/lib/patterns";
 import { formatTz } from "@/lib/time";
 import { errorKindLabel, type ThreadsErrorKind } from "@/lib/threads/errors";
-import { PatternPill } from "@/components/pattern-pill";
+import { OfferPill, PatternPill } from "@/components/pattern-pill";
+import { isOfferDraft } from "@/lib/checks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DraftEditor } from "@/components/app/draft-editor";
@@ -29,20 +30,27 @@ export default async function DraftPage({ params, searchParams }: { params: Prom
   const tz = user.timezone;
   const now = new Date();
   const sp = draft.schedule && draft.schedule.status !== "canceled" ? draft.schedule : null;
+  const offer = isOfferDraft(draft);
+  const backHref = draft.planDay != null ? `/drafts/week/${draft.batchId}` : draft.batchId ? `/drafts/batch/${draft.batchId}` : "/drafts";
+  const backLabel = draft.planDay != null ? "← 1週間分の一覧に戻る" : "← 5パターンの一覧に戻る";
   const editable = draft.status !== "published" && draft.status !== "scheduled" && sp?.status !== "publishing";
 
   const header = (
     <div className="space-y-2">
-      <Link href={draft.batchId ? `/drafts/batch/${draft.batchId}` : "/drafts"} className="text-sm text-coral hover:underline">
-        ← 5パターンの一覧に戻る
+      <Link href={backHref} className="text-sm text-coral hover:underline">
+        {backLabel}
       </Link>
       <div className="flex flex-wrap items-center gap-2">
+        {offer && <OfferPill />}
         <PatternPill pattern={p.key} />
-        <Badge>太くする要素: {p.thick.join("・")}</Badge>
+        {draft.planDay != null && <Badge>{draft.planDay}日目</Badge>}
+        {!offer && <Badge>太くする要素: {p.thick.join("・")}</Badge>}
         <DraftStatusBadge status={draft.status} />
       </div>
       <h1 className="text-xl font-bold">投稿案を編集</h1>
-      <p className="text-sm text-muted-foreground">テーマ: {draft.theme} ・ {p.principle}</p>
+      <p className="text-sm text-muted-foreground">
+        テーマ: {draft.theme} ・ {offer ? "案件に直接誘導する投稿です（最後に、どこから・どう申し込むかを書きます）" : p.principle}
+      </p>
       {draft.emphasisNote && <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">{draft.emphasisNote}</p>}
     </div>
   );
@@ -81,6 +89,9 @@ export default async function DraftPage({ params, searchParams }: { params: Prom
   checkContext.recentHooks = checkContext.recentHooks.filter((h) => h !== draft.hook);
   const toLocal = (d: Date) => formatTz(d, tz, "yyyy-MM-dd'T'HH:mm");
   const slotList = slots.map((s) => ({ label: s.label, value: toLocal(s.at), reason: s.reason }));
+  // 1週間分のプランで提案した日時がまだ先なら、それを最初の候補にする
+  const planned = draft.plannedAt && draft.plannedAt.getTime() > now.getTime() + 2 * 60_000 ? toLocal(draft.plannedAt) : null;
+  if (planned) slotList.unshift({ label: `プランの日時（${formatTz(draft.plannedAt!, tz, "M/d HH:mm")}）`, value: planned, reason: "1週間分のプランで提案した日時です" });
 
   return (
     <div className="space-y-5">

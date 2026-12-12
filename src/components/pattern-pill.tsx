@@ -54,3 +54,15 @@ export function PatternTable() {
     </div>
   );
 }
+
+/** 1週間分のプランの「案件への直接誘導」の投稿につけるラベル */
+export function OfferPill({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-foreground/60 bg-foreground px-3 py-1 text-xs font-semibold text-background", className)}
+      data-offer
+    >
+      案件への誘導
+    </span>
+  );
+}

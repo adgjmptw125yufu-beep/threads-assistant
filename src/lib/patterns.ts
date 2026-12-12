@@ -4,8 +4,9 @@
  */
 export type PatternKey = "hook" | "empathy" | "question" | "howto" | "story";
 export type Element = "フック" | "共感" | "価値" | "行動";
-export type CtaType = "follow" | "reply" | "save" | "profile";
-export type CtaStrength = "小" | "中";
+/** offer は「案件への直接誘導」（1週間分のプランの誘導投稿だけで使う） */
+export type CtaType = "follow" | "reply" | "save" | "profile" | "offer";
+export type CtaStrength = "小" | "中" | "強";
 
 export interface PostPatternDef {
   key: PatternKey;
@@ -96,6 +97,7 @@ export const CTA_TYPE_LABEL: Record<CtaType, string> = {
   reply: "返信",
   save: "保存",
   profile: "プロフィール",
+  offer: "案件への誘導",
 };
 
 /** AIプロンプトに差し込むための表（Markdown） */

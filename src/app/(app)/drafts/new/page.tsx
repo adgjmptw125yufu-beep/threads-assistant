@@ -36,7 +36,10 @@ export default async function NewDraftPage({ searchParams }: { searchParams: Pro
           <h1 className="text-xl font-bold">投稿案を作る</h1>
           <p className="text-sm text-muted-foreground">1つのテーマから、5つのパターンの投稿案をまとめて作ります。</p>
         </div>
-        <Link href="/drafts" className="text-sm text-coral hover:underline">作った投稿案の一覧</Link>
+        <div className="flex flex-wrap gap-3 text-sm">
+          <Link href="/drafts/week/new" className="text-coral hover:underline">1週間分をまとめて作る →</Link>
+          <Link href="/drafts" className="text-coral hover:underline">作った投稿案の一覧</Link>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">

@@ -14,6 +14,7 @@ import { runChecks, type CheckResult } from "@/lib/checks";
 import { firstLine, THREADS_TEXT_LIMIT, threadsLength } from "@/lib/checks/text";
 import { cancelSchedule, retrySchedule, ScheduleError, scheduleDraft } from "@/lib/publishing/schedule";
 import { zonedInputToUtc } from "@/lib/time";
+import { generateWeekPlan, scheduleWeekPlan } from "@/lib/drafts/week";
 import type { PatternKey } from "@/lib/patterns";
 
 async function uid() {
@@ -78,6 +79,52 @@ export async function regenerateDraftAction(formData: FormData) {
   }
   revalidatePath(back);
   redirect(error ? `${back}?error=${encodeURIComponent(error)}` : back);
+}
+
+/* ---------- 1週間分の投稿プラン ---------- */
+
+const weekSchema = z.object({
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "開始日を選んでください"),
+  time: z.string().regex(/^\d{2}:\d{2}$/, "投稿する時刻を選んでください"),
+  offerCount: z.enum(["1", "2"], { message: "案件に誘導する回数を選んでください" }).transform((v) => Number(v) as 1 | 2),
+  offer: z.string().trim().min(1, "誘導する案件を入力してください").max(500),
+  topics: z.string().trim().max(500).optional().transform((v) => v || undefined),
+});
+
+export async function generateWeekAction(_prev: GenerateState, formData: FormData): Promise<GenerateState> {
+  const userId = await uid();
+  const parsed = weekSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "入力を確認してください" };
+  const concept = await prisma.conceptProfile.findUnique({ where: { userId } });
+  if (!concept) return { error: "先に発信コンセプトを設定してください" };
+  const input = parsed.data;
+  let batchId: string;
+  try {
+    batchId = await generateWeekPlan(userId, input);
+  } catch (e) {
+    await goToManualAi(e, "drafts.week", { input });
+    return { error: errorText(e) };
+  }
+  revalidatePath("/drafts");
+  redirect(`/drafts/week/${batchId}`);
+}
+
+export async function scheduleWeekAction(formData: FormData) {
+  const userId = await uid();
+  const batchId = String(formData.get("batchId") ?? "");
+  const back = `/drafts/week/${batchId}`;
+  let query: string;
+  try {
+    const r = await scheduleWeekPlan(userId, batchId);
+    const skipped = r.skipped.map((s) => `${s.day}日目: ${s.reason}`).join("／");
+    query = `scheduled=${r.scheduled}${skipped ? `&skipped=${encodeURIComponent(skipped)}` : ""}`;
+  } catch (e) {
+    query = `error=${encodeURIComponent(errorText(e))}`;
+  }
+  revalidatePath(back);
+  revalidatePath("/schedule");
+  revalidatePath("/dashboard");
+  redirect(`${back}?${query}`);
 }
 
 /* ---------- 編集・再指示 ---------- */
@@ -155,7 +202,7 @@ export async function rewriteDraftAction(edit: DraftEdit, instruction: string): 
     const draft = await loadEditable(userId, edit.draftId);
     const r = await rewriteDraft(
       userId,
-      { pattern: draft.pattern as PatternKey, body: edit.body, continuation: edit.continuation, ctaText: edit.ctaText, emphasisNote: draft.emphasisNote },
+      { pattern: draft.pattern as PatternKey, body: edit.body, continuation: edit.continuation, ctaText: edit.ctaText, emphasisNote: draft.emphasisNote, ctaType: draft.ctaType },
       instructionText,
     );
     // 書き換えは画面に反映するだけ。保存はユーザーが「保存」したとき

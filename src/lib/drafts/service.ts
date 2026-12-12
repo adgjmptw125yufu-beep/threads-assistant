@@ -7,7 +7,7 @@ import { AiError } from "@/lib/ai/errors";
 import { DraftsOutputSchema, RewriteOutputSchema, type AiDraft } from "@/lib/ai/schemas";
 import { conceptToPrompt } from "@/lib/concept";
 import { getPattern, PATTERN_KEYS, patternsAsMarkdownTable, type PatternKey } from "@/lib/patterns";
-import { runChecks, type CheckContext, type CheckResult } from "@/lib/checks";
+import { isOfferDraft, runChecks, type CheckContext, type CheckResult } from "@/lib/checks";
 import { firstLine, normalizeParts } from "@/lib/checks/text";
 
 export interface DraftInput {
@@ -89,7 +89,7 @@ export function normalizeAiDraft(d: AiDraft): AiDraft {
     hook: firstLine(parts.body),
     body: parts.body,
     continuation: parts.continuation,
-    cta: { type: p.cta.type, strength: p.cta.strength, text: d.cta.text.trim() },
+    cta: { type: p.cta.type as AiDraft["cta"]["type"], strength: p.cta.strength as AiDraft["cta"]["strength"], text: d.cta.text.trim() },
   };
 }
 
@@ -190,6 +190,7 @@ export async function generateDraftBatch(
 export async function regenerateDraft(userId: string, draftId: string, inputIn?: DraftInput): Promise<PostDraft> {
   const draft = await prisma.postDraft.findFirstOrThrow({ where: { id: draftId, userId } });
   assertEditable(draft);
+  if (draft.planDay != null) throw new Error("1週間分のプランの投稿は、編集画面の「AIに再指示」で直してください");
   if (draft.status === "scheduled") throw new Error("予約中の投稿案は作り直せません。先に予約を取り消してください");
   const saved = (draft.input ?? {}) as Partial<DraftInput>;
   const input: DraftInput = inputIn ?? { theme: draft.theme, concern: saved.concern ?? "", message: saved.message ?? "", experience: saved.experience, offer: saved.offer, focus: saved.focus };
@@ -202,7 +203,7 @@ export async function regenerateDraft(userId: string, draftId: string, inputIn?:
 /** 「もっと短く」「共感を強く」などの再指示 */
 export async function rewriteDraft(
   userId: string,
-  current: { pattern: PatternKey; body: string; continuation: string[]; ctaText: string; emphasisNote?: string | null },
+  current: { pattern: PatternKey; body: string; continuation: string[]; ctaText: string; emphasisNote?: string | null; ctaType?: string },
   instruction: string,
 ): Promise<{ draft: AiDraft; changeNote: string; checks: CheckResult[] }> {
   const concept = await requireConcept(userId);
@@ -217,7 +218,9 @@ export async function rewriteDraft(
       pattern_label: p.label,
       pattern_thick: p.thick.join("・"),
       pattern_thin: p.thin.length ? p.thin.join("・") : "なし",
-      pattern_cta: p.cta.label,
+      pattern_cta: isOfferDraft({ ctaType: current.ctaType ?? "" })
+        ? "強（案件への直接誘導。最後に、どこから・どう申し込むかをはっきり書く）"
+        : p.cta.label,
       draft: {
         pattern: current.pattern,
         hook: firstLine(current.body),
@@ -232,7 +235,10 @@ export async function rewriteDraft(
   });
   const d = normalizeAiDraft(out.draft);
   const ctx = await getCheckContext(userId);
-  return { draft: d, changeNote: out.change_note, checks: checkDraft(d, ctx) };
+  const checks = isOfferDraft({ ctaType: current.ctaType ?? "" })
+    ? runChecks({ pattern: d.pattern, body: d.body, continuation: d.continuation, ctaType: "offer", ctaStrength: "強", ctaText: d.cta.text }, ctx)
+    : checkDraft(d, ctx);
+  return { draft: d, changeNote: out.change_note, checks };
 }
 
 export function assertEditable(draft: Pick<PostDraft, "status">) {

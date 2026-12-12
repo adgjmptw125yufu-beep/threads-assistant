@@ -292,6 +292,10 @@ model PostDraft {
   status           DraftStatus @default(draft)
   sourceReportId   String?
   sourceResearchId String?
+  /// 1週間分の投稿プランのとき: 何日目か（1〜7）。batchId が同じものが1つのプラン
+  planDay          Int?
+  /// 1週間分の投稿プランで提案した投稿日時（UTC）
+  plannedAt        DateTime?
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 

@@ -167,8 +167,49 @@ function borrowReview(item: string, hr: NonNullable<ReportVars["cross_comparison
   };
 }
 
+const WEEK_TOPICS = ["朝のこわばり", "昼休みの5分", "夕方の重さ", "寝る前の習慣", "座り方のくせ", "スマホを見る姿勢", "休日のリセット"];
+
+/** 1週間分の投稿プラン（モック）。誘導1件なら5日目、2件なら4日目と7日目に置く */
+function mockWeekPlan(vars: Vars) {
+  const offerCount = Number(vars.offer_count) === 2 ? 2 : 1;
+  const offerDays = offerCount === 2 ? [4, 7] : [5];
+  const best = (str(vars.best_pattern) || "howto") as PatternKey;
+  const regularPatterns: PatternKey[] = ["hook", "empathy", "howto", "question", "story", ...(offerCount === 1 ? [best] : [])];
+  const offer = str(vars.offer, "個別のご相談");
+  let r = 0;
+  const posts = Array.from({ length: 7 }, (_, i) => {
+    const day = i + 1;
+    const theme = WEEK_TOPICS[i];
+    if (offerDays.includes(day)) {
+      const hook = `${short(offer, 16)}を始めた理由`;
+      const cta = "くわしくはプロフィールのリンクからどうぞ";
+      const body = [
+        hook,
+        "",
+        `${str(vars.target_short, "同じ悩みを持つ方")}から「ひとりだと続かない」という声をよくいただきます。`,
+        "",
+        `そこで、${offer}を用意しました。`,
+        "合う方: 自分のペースで少しずつ変えたい方",
+        "合わない方: すぐに結果だけがほしい方",
+        "",
+        cta,
+      ].join("\n");
+      return { day, kind: "offer" as const, pattern: "story" as PatternKey, theme: `${theme}と${short(offer, 10)}`, hook, body, continuation: [], cta_text: cta, emphasis_note: "合う人・合わない人を書いて、押し売りにならないようにしました", aim: "価値を届ける投稿が続いたあとなので、案件を知ってもらう日にしました" };
+    }
+    const pattern = regularPatterns[r++];
+    const d = mockDraft(pattern, { ...vars, theme, concern: `${theme}がつらい`, message: "小さく始めれば、今日から変えられる", offer: "" });
+    return { day, kind: "regular" as const, pattern, theme, hook: d.hook, body: d.body, continuation: d.continuation, cta_text: d.cta.text, emphasis_note: d.emphasis_note, aim: `${getPatternLabel(pattern)}で、${theme}の悩みに寄りそう日にしました` };
+  });
+  return { week_theme: `${str(vars.target_short, "読者")}の1週間を少し楽にする`, posts };
+}
+
+const PATTERN_LABELS: Record<PatternKey, string> = { hook: "フック重視型", empathy: "共感型", question: "問いかけ型", howto: "有益ノウハウ型", story: "体験談型" };
+const getPatternLabel = (k: PatternKey) => PATTERN_LABELS[k];
+
 export function runMockTask(name: string, vars: Vars): unknown {
   switch (name) {
+    case "week-plan":
+      return mockWeekPlan(vars);
     case "post-drafts": {
       const targets = (vars.target_keys as PatternKey[] | undefined) ?? ["hook", "empathy", "question", "howto", "story"];
       return { drafts: targets.map((p) => mockDraft(p, vars)) };

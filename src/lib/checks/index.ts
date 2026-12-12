@@ -23,6 +23,11 @@ export interface DraftForCheck {
   ctaText: string;
 }
 
+/** 案件への直接誘導の投稿か（1週間分のプランで作る） */
+export function isOfferDraft(d: Pick<DraftForCheck, "ctaType">): boolean {
+  return d.ctaType === "offer";
+}
+
 export interface CheckContext {
   ngWords: string[];
   /** 過去の自分の投稿のフック（1行目） */
@@ -135,21 +140,34 @@ export function runChecks(draft: DraftForCheck, ctx: CheckContext): CheckResult[
     message: em.note,
   });
 
-  // 4. CTA
-  const ctaOk = draft.ctaType === pattern.cta.type && draft.ctaStrength === pattern.cta.strength;
+  // 4. CTA（1週間分のプランの「案件への誘導」投稿は、パターンのCTAではなく強い誘導にする）
   const ctaInText = draft.ctaText.trim() ? allText.includes(draft.ctaText.trim().slice(0, 12)) : false;
-  results.push({
-    id: "cta",
-    label: "CTAの種類と強さ",
-    status: !ctaOk ? "fail" : !draft.ctaText.trim() ? "warn" : !ctaInText ? "warn" : "pass",
-    message: !ctaOk
-      ? `${pattern.label}に合うCTAは「${pattern.cta.label}」です`
-      : !draft.ctaText.trim()
-        ? "CTAの文がありません"
+  if (isOfferDraft(draft)) {
+    results.push({
+      id: "cta",
+      label: "案件への誘導",
+      status: !draft.ctaText.trim() ? "fail" : !ctaInText ? "warn" : "pass",
+      message: !draft.ctaText.trim()
+        ? "誘導の文（どこから・どう申し込むか）がありません"
         : !ctaInText
-          ? "CTAの文が本文・続きに入っていません"
-          : `「${pattern.cta.label}」に合っています`,
-  });
+          ? "誘導の文が本文・続きに入っていません"
+          : "案件への誘導が入っています",
+    });
+  } else {
+    const ctaOk = draft.ctaType === pattern.cta.type && draft.ctaStrength === pattern.cta.strength;
+    results.push({
+      id: "cta",
+      label: "CTAの種類と強さ",
+      status: !ctaOk ? "fail" : !draft.ctaText.trim() ? "warn" : !ctaInText ? "warn" : "pass",
+      message: !ctaOk
+        ? `${pattern.label}に合うCTAは「${pattern.cta.label}」です`
+        : !draft.ctaText.trim()
+          ? "CTAの文がありません"
+          : !ctaInText
+            ? "CTAの文が本文・続きに入っていません"
+            : `「${pattern.cta.label}」に合っています`,
+    });
+  }
 
   // 5. NGワード
   const ng = ctx.ngWords.filter((w) => w && allText.includes(w));

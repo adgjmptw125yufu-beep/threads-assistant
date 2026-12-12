@@ -2,11 +2,11 @@ import Link from "next/link";
 import type { PostDraft } from "@prisma/client";
 import { getPattern, CTA_TYPE_LABEL, type PatternKey } from "@/lib/patterns";
 import { threadsLength } from "@/lib/checks/text";
-import type { CheckResult } from "@/lib/checks";
+import { isOfferDraft, type CheckResult } from "@/lib/checks";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { PatternPill } from "@/components/pattern-pill";
+import { OfferPill, PatternPill } from "@/components/pattern-pill";
 import { CheckList } from "@/components/app/check-list";
 import { DraftStatusBadge } from "@/components/app/status-badge";
 import { regenerateDraftAction } from "@/server/draft-actions";
@@ -16,12 +16,14 @@ export function DraftCard({ draft, back }: { draft: PostDraft; back: string }) {
   const p = getPattern(draft.pattern as PatternKey);
   const checks = (draft.checks as unknown as CheckResult[] | null) ?? [];
   const editable = draft.status === "draft" || draft.status === "approved" || draft.status === "failed";
+  const offer = isOfferDraft(draft);
   return (
-    <Card className="flex flex-col" data-testid="draft-card" data-pattern={p.key}>
+    <Card className="flex flex-col" data-testid="draft-card" data-pattern={p.key} data-kind={offer ? "offer" : "regular"}>
       <CardContent className="flex flex-1 flex-col gap-3 p-5">
         <div className="flex flex-wrap items-center gap-2">
+          {offer && <OfferPill />}
           <PatternPill pattern={p.key} />
-          <Badge variant="default">太くした要素: {p.thick.join("・")}</Badge>
+          {!offer && <Badge variant="default">太くした要素: {p.thick.join("・")}</Badge>}
           <DraftStatusBadge status={draft.status} />
         </div>
         {draft.emphasisNote && <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">{draft.emphasisNote}</p>}
@@ -37,14 +39,14 @@ export function DraftCard({ draft, back }: { draft: PostDraft; back: string }) {
             <span>
               本文 {threadsLength(draft.body)}/500字{draft.continuation.length > 0 && `・続き${draft.continuation.length}件`}
             </span>
-            <span>CTA: {CTA_TYPE_LABEL[p.cta.type]}（{p.cta.strength}）</span>
+            <span>CTA: {offer ? `${CTA_TYPE_LABEL.offer}（強）` : `${CTA_TYPE_LABEL[p.cta.type]}（${p.cta.strength}）`}</span>
           </div>
           <CheckList checks={checks} compact />
           <div className="flex flex-wrap gap-2 pt-1">
             <Button asChild size="sm">
               <Link href={`/drafts/${draft.id}`}>{editable ? "編集・予約する" : "開く"}</Link>
             </Button>
-            {editable && (
+            {editable && draft.planDay == null && (
               <form action={regenerateDraftAction}>
                 <input type="hidden" name="draftId" value={draft.id} />
                 <input type="hidden" name="back" value={back} />

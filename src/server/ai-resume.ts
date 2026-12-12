@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { isManualPending, withManualAnswer } from "@/lib/ai/manual";
 import { aiErrorMessage, AiError } from "@/lib/ai/errors";
 import { generateDraftBatch, regenerateDraft, rewriteDraft, type DraftInput } from "@/lib/drafts/service";
+import { generateWeekPlan, type WeekInput } from "@/lib/drafts/week";
 import { generateReport, ReportError } from "@/lib/insights/report";
 import { ReplyError, summarizeReplies } from "@/lib/insights/replies";
 import { compareAnalysisWithAi, compareComparisonWithAi, draftAllAnalyses, draftAnalysis, draftComparison, ResearchError } from "@/lib/research/service";
@@ -42,6 +43,14 @@ const HANDLERS = {
     },
     back: () => "/drafts/new",
   },
+  "drafts.week": {
+    async run(userId, a) {
+      const id = await generateWeekPlan(userId, a.input as WeekInput);
+      revalidatePath("/drafts");
+      return `/drafts/week/${id}`;
+    },
+    back: () => "/drafts/week/new",
+  },
   "drafts.regenerate": {
     async run(userId, a) {
       await regenerateDraft(userId, str(a.draftId));
@@ -56,7 +65,7 @@ const HANDLERS = {
       const draft = await prisma.postDraft.findFirstOrThrow({ where: { id: edit.draftId, userId } });
       const r = await rewriteDraft(
         userId,
-        { pattern: draft.pattern as PatternKey, body: edit.body, continuation: edit.continuation, ctaText: edit.ctaText, emphasisNote: draft.emphasisNote },
+        { pattern: draft.pattern as PatternKey, body: edit.body, continuation: edit.continuation, ctaText: edit.ctaText, emphasisNote: draft.emphasisNote, ctaType: draft.ctaType },
         str(a.instruction),
       );
       // 書き直しは保存しない。編集画面に「まだ保存していない書き直し」として渡す

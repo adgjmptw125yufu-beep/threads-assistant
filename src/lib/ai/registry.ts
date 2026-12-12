@@ -7,11 +7,13 @@ import {
   ReplySummaryOutputSchema,
   ReportOutputSchema,
   RewriteOutputSchema,
+  WeekPlanOutputSchema,
 } from "./schemas";
 
 /** AIの仕事ごとの出力スキーマと、画面に出す名前（貼り戻された回答をここで検証する） */
 export const AI_TASKS: Record<string, { label: string; schema: z.ZodType }> = {
   "post-drafts": { label: "5パターンの投稿案", schema: DraftsOutputSchema },
+  "week-plan": { label: "1週間分の投稿プラン", schema: WeekPlanOutputSchema },
   "post-rewrite": { label: "投稿案の書き直し", schema: RewriteOutputSchema },
   "pattern-classify": { label: "投稿のパターン分け", schema: ClassifyOutputSchema },
   "improvement-report": { label: "改善レポート", schema: ReportOutputSchema },
