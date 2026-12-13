@@ -15,6 +15,8 @@ export const DraftSchema = z.object({
   continuation: z.array(z.string()),
   cta: z.object({ type: CtaTypeEnum, strength: CtaStrengthEnum, text: z.string() }),
   emphasis_note: z.string(),
+  /** この投稿のねらい（誰に・何を思い出してもらい、どんな工夫でどんな反応をねらうか） */
+  aim: z.string(),
 });
 export type AiDraft = z.infer<typeof DraftSchema>;
 

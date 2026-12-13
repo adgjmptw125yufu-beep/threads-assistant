@@ -65,7 +65,7 @@ const HANDLERS = {
       const draft = await prisma.postDraft.findFirstOrThrow({ where: { id: edit.draftId, userId } });
       const r = await rewriteDraft(
         userId,
-        { pattern: draft.pattern as PatternKey, body: edit.body, continuation: edit.continuation, ctaText: edit.ctaText, emphasisNote: draft.emphasisNote, ctaType: draft.ctaType },
+        { pattern: draft.pattern as PatternKey, body: edit.body, continuation: edit.continuation, ctaText: edit.ctaText, emphasisNote: draft.emphasisNote, aim: draft.aim, ctaType: draft.ctaType },
         str(a.instruction),
       );
       // 書き直しは保存しない。編集画面に「まだ保存していない書き直し」として渡す

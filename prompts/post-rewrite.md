@@ -19,9 +19,10 @@
 - "body" は1行目（フック）から始まる全文。"hook" は body の1行目と同じ
 - CTAの種類と強さは、上の「合うCTA」に合わせる
 - 健康・お金・効果について断定しない。誇大表現を使わない
+- "aim"（この投稿のねらい）は、指示でねらいが変わったときだけ書き直す。変わらないなら元のまま
 - "change_note" に、何をどう変えたかを1文で書く
 
 出力は次のJSONのみ:
 { "draft": { "pattern": ..., "hook": string, "body": string, "continuation": [string],
-  "cta": { "type": ..., "strength": "小"|"中", "text": string }, "emphasis_note": string },
+  "cta": { "type": ..., "strength": "小"|"中", "text": string }, "emphasis_note": string, "aim": string },
   "change_note": string }

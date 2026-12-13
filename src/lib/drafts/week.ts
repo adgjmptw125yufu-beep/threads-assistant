@@ -92,6 +92,7 @@ export function normalizeWeekPost(p: WeekPost): AiDraft & { ctaType: string; cta
     continuation: p.continuation,
     cta: { type: "follow", strength: "中", text: p.cta_text },
     emphasis_note: p.emphasis_note,
+    aim: p.aim,
   });
   return p.kind === "offer"
     ? { ...base, ctaType: OFFER_CTA.type, ctaStrength: OFFER_CTA.strength }
@@ -168,6 +169,7 @@ export async function generateWeekPlan(userId: string, input: WeekInput): Promis
           ctaStrength: d.ctaStrength,
           ctaText: d.cta.text,
           emphasisNote: d.emphasis_note,
+          aim: d.aim.trim() || null,
           checks: checks as unknown as Prisma.InputJsonValue,
         },
       });

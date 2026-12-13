@@ -10,6 +10,7 @@ import { OfferPill, PatternPill } from "@/components/pattern-pill";
 import { CheckList } from "@/components/app/check-list";
 import { DraftStatusBadge } from "@/components/app/status-badge";
 import { regenerateDraftAction } from "@/server/draft-actions";
+import { AimNote, draftAim } from "@/components/app/aim-note";
 
 /** 5パターンを並べて見るためのカード */
 export function DraftCard({ draft, back }: { draft: PostDraft; back: string }) {
@@ -26,6 +27,7 @@ export function DraftCard({ draft, back }: { draft: PostDraft; back: string }) {
           {!offer && <Badge variant="default">太くした要素: {p.thick.join("・")}</Badge>}
           <DraftStatusBadge status={draft.status} />
         </div>
+        <AimNote aim={draftAim(draft)} compact />
         {draft.emphasisNote && <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">{draft.emphasisNote}</p>}
         <div className="whitespace-pre-wrap text-sm leading-relaxed">{draft.body}</div>
         {draft.continuation.map((c, i) => (

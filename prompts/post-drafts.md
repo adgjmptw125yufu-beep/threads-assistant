@@ -34,10 +34,16 @@
 - 改善レポートの指摘を反映する:
 {{latest_improvements}}
 - "emphasis_note" には、どこをどう太くしたかを1文で書く
+- "aim" には、この投稿のねらいを2文で書く（投稿する本人が読んで、意図がわかるように）
+  1文目: 誰に、どんな場面や気持ちを思い出してもらう（気づいてもらう）か
+  2文目: どんな工夫で、どんな反応（返信・保存・フォロー・プロフィールを見る など）をねらうか
+  例（夕方に肩が重くなるデスクワーカー向けの問いかけ型）:
+  夕方に肩が重くなるデスクワーカーに、つらくなる時間を思い出してもらう。
+  3択で答えやすくして、返信（会話）をねらう。
 
 出力は次のJSONのみ:
 { "drafts": [{ "pattern": "hook"|"empathy"|"question"|"howto"|"story",
   "hook": string, "body": string, "continuation": [string],
   "cta": { "type": "follow"|"reply"|"save"|"profile", "strength": "小"|"中", "text": string },
-  "emphasis_note": string
+  "emphasis_note": string, "aim": string
 }] }

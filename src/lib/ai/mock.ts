@@ -37,6 +37,7 @@ function mockDraft(pattern: PatternKey, vars: Vars): AiDraft {
         continuation: [],
         cta: { type: "follow", strength: "中", text: "気になる方はフォローしてくださいね" },
         emphasis_note: "1行目で「時間ではなく回数」という意外性を出し、本文で短く回収しました",
+        aim: `${theme}に悩む人に、「長くやらなきゃ」という思い込みに気づいてもらう。1行目の意外性で手を止めてもらい、続きを読んだ人のフォローをねらう。`,
       };
     }
     case "empathy": {
@@ -58,6 +59,7 @@ function mockDraft(pattern: PatternKey, vars: Vars): AiDraft {
         continuation: [],
         cta: { type: "reply", strength: "小", text: "よかったら返信で教えてください" },
         emphasis_note: "読者の場面と心の声を代わりに言葉にし、共感を本文の中心にしました",
+        aim: `「${concern}」と感じている人に、後回しにして自分を責めてしまう夜を思い出してもらう。本音を代わりに言葉にして、「わかる」という返信をねらう。`,
       };
     }
     case "question": {
@@ -78,6 +80,7 @@ function mockDraft(pattern: PatternKey, vars: Vars): AiDraft {
         continuation: [],
         cta: { type: "reply", strength: "小", text: "コメントで教えてください" },
         emphasis_note: "最後に一言で答えられる二択の問いを置き、行動（返信）を太くしました",
+        aim: `${theme}を続けたい人に、自分がいつやっているかを思い出してもらう。朝か夜かの二択で答えやすくして、返信（会話）をねらう。`,
       };
     }
     case "howto": {
@@ -100,6 +103,7 @@ function mockDraft(pattern: PatternKey, vars: Vars): AiDraft {
         continuation: [],
         cta: { type: "save", strength: "小", text: "保存しておいてくださいね" },
         emphasis_note: "明日から真似できる手順を①②③で示し、価値を本文の中心にしました",
+        aim: `${theme}を始めたいけれど何からやればいいかわからない人に、今日からできる一歩を知ってもらう。手順を①②③にして見返しやすくし、保存をねらう。`,
       };
     }
     case "story": {
@@ -122,6 +126,7 @@ function mockDraft(pattern: PatternKey, vars: Vars): AiDraft {
         continuation: [],
         cta: { type: "profile", strength: "中", text: "くわしいことはプロフィールにまとめています" },
         emphasis_note: "過去 → きっかけ → 現在の流れで、人柄が伝わるようにしました",
+        aim: `「${short(concern, 10)}」と悩んでいる人に、自分も同じだった過去を重ねてもらう。変われたきっかけを見せて人柄を伝え、プロフィールを見てもらうことをねらう。`,
       };
     }
   }

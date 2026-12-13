@@ -98,6 +98,7 @@ describe("normalizeAiDraft", () => {
       continuation: [],
       cta: { type: "follow", strength: "中", text: "返信で教えてください" },
       emphasis_note: "",
+      aim: "",
     });
     expect(d.body.startsWith("夜だけストレッチしていませんか？")).toBe(true);
     expect(d.continuation.length).toBeGreaterThan(0);

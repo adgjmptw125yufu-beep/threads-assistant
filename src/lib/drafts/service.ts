@@ -103,6 +103,7 @@ function draftData(d: AiDraft, checks: CheckResult[]) {
     ctaStrength: d.cta.strength,
     ctaText: d.cta.text,
     emphasisNote: d.emphasis_note,
+    aim: d.aim.trim() || null,
     checks: checks as unknown as Prisma.InputJsonValue,
   };
 }
@@ -203,7 +204,7 @@ export async function regenerateDraft(userId: string, draftId: string, inputIn?:
 /** 「もっと短く」「共感を強く」などの再指示 */
 export async function rewriteDraft(
   userId: string,
-  current: { pattern: PatternKey; body: string; continuation: string[]; ctaText: string; emphasisNote?: string | null; ctaType?: string },
+  current: { pattern: PatternKey; body: string; continuation: string[]; ctaText: string; emphasisNote?: string | null; aim?: string | null; ctaType?: string },
   instruction: string,
 ): Promise<{ draft: AiDraft; changeNote: string; checks: CheckResult[] }> {
   const concept = await requireConcept(userId);
@@ -228,6 +229,7 @@ export async function rewriteDraft(
         continuation: current.continuation,
         cta: { type: p.cta.type, strength: p.cta.strength, text: current.ctaText },
         emphasis_note: current.emphasisNote ?? "",
+        aim: current.aim ?? "",
       },
       instruction,
     },

@@ -37,6 +37,8 @@ test("1つのテーマから5パターン → 編集・AIの再指示 → 予約
   // 5パターンが並び、それぞれ「太くした要素」が表の定義どおり
   const cards = page.getByTestId("draft-card");
   await expect(cards).toHaveCount(5);
+  // どの案にも「この投稿のねらい」が出ている
+  await expect(page.getByTestId("draft-aim")).toHaveCount(5);
   const expected: Record<string, string> = { hook: "フック", empathy: "共感", question: "行動", howto: "価値", story: "共感" };
   for (const [key, thick] of Object.entries(expected)) {
     await expect(page.locator(`[data-testid=draft-card][data-pattern=${key}]`).getByText(`太くした要素: ${thick}`)).toBeVisible();

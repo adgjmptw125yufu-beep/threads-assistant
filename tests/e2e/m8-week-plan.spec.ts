@@ -34,6 +34,8 @@ test("1週間分: 誘導2回＋5つの型 → 7日分が並ぶ → まとめて�
   await expect(days).toHaveCount(7);
   await expect(page.locator('[data-testid="draft-card"][data-kind="offer"]')).toHaveCount(2);
   await expect(page.getByTestId("week-summary")).toContainText("案件への誘導 2件");
+  // 7件すべてに「この投稿のねらい」が出ている
+  await expect(page.getByTestId("draft-aim")).toHaveCount(7);
   for (const label of ["フック重視型 1", "共感型 1", "問いかけ型 1", "有益ノウハウ型 1", "体験談型 1"]) {
     await expect(page.getByTestId("week-summary")).toContainText(label);
   }
@@ -45,6 +47,7 @@ test("1週間分: 誘導2回＋5つの型 → 7日分が並ぶ → まとめて�
   await expect(page).toHaveURL(/\/drafts\/[^/]+$/);
   await expect(page.locator("[data-offer]").first()).toBeVisible();
   await expect(page.getByText("案件への誘導が入っています")).toBeVisible();
+  await expect(page.getByTestId("draft-aim")).toContainText("この投稿のねらい");
   await page.getByRole("link", { name: "← 1週間分の一覧に戻る" }).click();
 
   await page.getByTestId("schedule-week").click();

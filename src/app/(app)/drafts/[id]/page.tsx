@@ -9,6 +9,7 @@ import { formatTz } from "@/lib/time";
 import { errorKindLabel, type ThreadsErrorKind } from "@/lib/threads/errors";
 import { OfferPill, PatternPill } from "@/components/pattern-pill";
 import { isOfferDraft } from "@/lib/checks";
+import { AimNote, draftAim } from "@/components/app/aim-note";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DraftEditor } from "@/components/app/draft-editor";
@@ -51,6 +52,7 @@ export default async function DraftPage({ params, searchParams }: { params: Prom
       <p className="text-sm text-muted-foreground">
         テーマ: {draft.theme} ・ {offer ? "案件に直接誘導する投稿です（最後に、どこから・どう申し込むかを書きます）" : p.principle}
       </p>
+      <AimNote aim={draftAim(draft)} />
       {draft.emphasisNote && <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">{draft.emphasisNote}</p>}
     </div>
   );

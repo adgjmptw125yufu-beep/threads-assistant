@@ -7,7 +7,7 @@ import { setAiProviderOverride } from "@/lib/ai/provider";
 import { AiManualPending } from "@/lib/ai/manual";
 import { runMockTask } from "@/lib/ai/mock";
 import { generateWeekPlan, scheduleWeekPlan, addDays, type WeekInput } from "@/lib/drafts/week";
-import { regenerateDraft } from "@/lib/drafts/service";
+import { generateDraftBatch, regenerateDraft, rewriteDraft } from "@/lib/drafts/service";
 import { formatTz } from "@/lib/time";
 import { resumeWithAnswer } from "@/server/ai-resume";
 
@@ -52,8 +52,22 @@ describe("1週間分の投稿プラン", () => {
     expect(drafts.map((d) => formatTz(d.plannedAt!, "Asia/Tokyo", "HH:mm"))).toEqual(Array(7).fill("07:30"));
     expect(formatTz(drafts[0].plannedAt!, "Asia/Tokyo", "yyyy-MM-dd")).toBe(input(2).startDate);
     expect(drafts[6].plannedAt!.getTime() - drafts[0].plannedAt!.getTime()).toBe(6 * 86_400_000);
+    // どの投稿にも「ねらい」がある
+    expect(drafts.every((d) => (d.aim ?? "").length > 10)).toBe(true);
     // チェックで止まる投稿はない
     expect(drafts.every((d) => !(d.checks as { status: string }[]).some((c) => c.status === "fail"))).toBe(true);
+  });
+
+  it("5パターンの投稿案にも「ねらい」（誰に・何を思い出してもらい、どんな反応をねらうか）が入り、書き直しても残る", async () => {
+    const userId = await setupUser();
+    const id = await generateDraftBatch(userId, { theme: "夕方の肩こり", concern: "夕方に肩が重い", message: "1分でいい" });
+    const drafts = await prisma.postDraft.findMany({ where: { batchId: id } });
+    expect(drafts).toHaveLength(5);
+    const q = drafts.find((d) => d.pattern === "question")!;
+    expect(q.aim).toContain("返信");
+    expect(drafts.find((d) => d.pattern === "howto")!.aim).toContain("保存");
+    const r = await rewriteDraft(userId, { pattern: q.pattern, body: q.body, continuation: q.continuation, ctaText: q.ctaText, emphasisNote: q.emphasisNote, aim: q.aim }, "もっと短く");
+    expect(r.draft.aim).toBe(q.aim);
   });
 
   it("まとめて予約すると、7件が提案の日時で予約される（2回目は何もしない）", async () => {

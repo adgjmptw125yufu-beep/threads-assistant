@@ -74,14 +74,12 @@ export default async function WeekPlanPage({
 
       <ol className="space-y-4">
         {drafts.map((d) => {
-          const aim = (d.input as { aim?: string } | null)?.aim;
           return (
             <li key={d.id} className="space-y-2" data-testid="week-day" data-day={d.planDay}>
               <div className="flex flex-wrap items-baseline gap-2">
                 <h2 className="font-semibold">{d.planDay}日目{d.plannedAt && ` ・ ${formatTz(d.plannedAt, tz, "M/d（E） HH:mm")}`}</h2>
                 <span className="text-sm text-muted-foreground">{d.theme}</span>
               </div>
-              {aim && <p className="text-xs text-muted-foreground">ねらい: {aim}</p>}
               <DraftCard draft={d} back={`/drafts/week/${id}`} />
             </li>
           );

@@ -286,6 +286,8 @@ model PostDraft {
   ctaStrength      String
   ctaText          String
   emphasisNote     String?
+  /// この投稿のねらい（誰に・どんな場面を思い出してもらい、どんな工夫でどんな反応をねらうか）
+  aim              String?
   /// 投稿前チェックの結果
   checks           Json?
   isMadeWithAi     Boolean     @default(false)
