@@ -53,7 +53,7 @@ export async function generateDraftsAction(_prev: GenerateState, formData: FormD
   const parsed = inputSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "入力を確認してください" };
   const concept = await prisma.conceptProfile.findUnique({ where: { userId } });
-  if (!concept) return { error: "先に発信コンセプトを設定してください" };
+  if (!concept) return { error: "先にアカウント設計を設定してください" };
   const { researchId, reportId, ...input } = parsed.data;
   let batchId: string;
   try {
@@ -96,7 +96,7 @@ export async function generateWeekAction(_prev: GenerateState, formData: FormDat
   const parsed = weekSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "入力を確認してください" };
   const concept = await prisma.conceptProfile.findUnique({ where: { userId } });
-  if (!concept) return { error: "先に発信コンセプトを設定してください" };
+  if (!concept) return { error: "先にアカウント設計を設定してください" };
   const input = parsed.data;
   let batchId: string;
   try {

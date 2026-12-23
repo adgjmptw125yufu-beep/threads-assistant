@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+import { generateWeekPlan } from "@/lib/drafts/week";
 import { prisma } from "@/lib/db";
 import { connectAccountFromCode } from "@/lib/threads/tokens";
 import { resetMockStore } from "@/lib/threads/mock-client";
@@ -8,7 +9,7 @@ import { setAiProviderOverride } from "@/lib/ai/provider";
 import { AiManualPending } from "@/lib/ai/manual";
 import { runMockTask } from "@/lib/ai/mock";
 import { consumeAiQuota } from "@/lib/ai/usage";
-import { generateDraftBatch } from "@/lib/drafts/service";
+import { generateDraftBatch, rewriteDraft } from "@/lib/drafts/service";
 import { syncAccount } from "@/lib/insights/sync";
 import { runWeeklyReports } from "@/lib/insights/report";
 import { resumeWithAnswer } from "@/server/ai-resume";
@@ -47,6 +48,28 @@ async function pending(p: Promise<unknown>): Promise<string> {
   }
   throw new Error("expected AiManualPending");
 }
+
+describe("アカウント設計", () => {
+  it("5パターン・1週間分・書き直しの依頼文すべてに、設計の全項目と守り方が入る", async () => {
+    const userId = await setupUser();
+    const design = {
+      accountName: "設計1", bio: "設計2", character: "設計3", goal: "設計4", target: "設計5", pains: "設計6",
+      what: "設計7", emotionalValue: "設計8", tone: "設計9", usp: "設計10", funnel: "設計11", avoid: "設計12",
+    };
+    await prisma.conceptProfile.update({ where: { userId }, data: design });
+    const ids = [
+      await pending(generateDraftBatch(userId, INPUT)),
+      await pending(generateWeekPlan(userId, { startDate: "2030-01-07", time: "07:30", offerCount: 1, offer: "個別相談" })),
+      await pending(rewriteDraft(userId, { pattern: "howto", body: "本文", continuation: [], ctaText: "保存してね" }, "短く")),
+    ];
+    for (const id of ids) {
+      const { prompt } = await prisma.aiRequest.findUniqueOrThrow({ where: { id } });
+      for (const v of Object.values(design)) expect(prompt).toContain(`】\n${v}\n`);
+      expect(prompt).toContain("アカウント設計の守り方");
+      expect(prompt).not.toMatch(/\{\{/);
+    }
+  });
+});
 
 describe("copy & paste mode (no API, no usage-based cost)", () => {
   it("creates a request instead of calling the API, then continues with the pasted answer", async () => {

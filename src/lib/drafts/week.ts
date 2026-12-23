@@ -5,7 +5,7 @@ import { runAiTask } from "@/lib/ai/client";
 import { consumeAiQuota } from "@/lib/ai/usage";
 import { AiError } from "@/lib/ai/errors";
 import { WeekPlanOutputSchema, type AiDraft, type WeekPlanOutput, type WeekPost } from "@/lib/ai/schemas";
-import { conceptToPrompt } from "@/lib/concept";
+import { conceptToPrompt, shortTarget } from "@/lib/concept";
 import { getPattern, PATTERN_KEYS, patternsAsMarkdownTable, type PatternKey } from "@/lib/patterns";
 import { runChecks } from "@/lib/checks";
 import { aggregate, MIN_POSTS_FOR_VERDICT, WEEKDAYS_JA } from "@/lib/insights/analytics";
@@ -114,14 +114,8 @@ export async function generateWeekPlan(userId: string, input: WeekInput): Promis
     name: "week-plan",
     schema: WeekPlanOutputSchema,
     vars: {
-      concept: {
-        target: concept.target,
-        who: `${concept.what}を発信する人（強み・実績: ${concept.strengths}）`,
-        tone: concept.tone,
-        ng_words: concept.ngWords.length ? concept.ngWords.join("、") : "なし",
-      },
       concept_text: conceptToPrompt(concept),
-      target_short: concept.target,
+      target_short: shortTarget(concept.target),
       start_label: days[0].label,
       days: days.map((d) => `- ${d.day}日目: ${d.label} ${input.time}`),
       offer_count: input.offerCount,

@@ -108,19 +108,39 @@ model ThreadsAccount {
   daily    AccountDailyMetric[]
 }
 
+/// アカウント設計（投稿コンセプト）。番号は画面の「アカウント設計」の項目番号
 model ConceptProfile {
   id        String   @id @default(cuid())
   userId    String   @unique
-  /// 誰に
-  target    String
-  /// 何を
-  what      String
-  /// 強み・実績
-  strengths String
-  /// オファー
-  offer     String?
-  /// 口調
-  tone      String
+  /// 1. アカウント名
+  accountName    String?
+  /// 2. プロフィール文
+  bio            String?
+  /// 3. キャラクター設定（過去→きっかけ→現在）
+  character      String?
+  /// 3の補足: 強み・実績（事実だけ。空なら ""）
+  strengths      String
+  /// 4. 最終ゴール（KGI）
+  goal           String?
+  /// 5. ターゲット（誰に）
+  target         String
+  /// 6. ターゲットの悩み・課題
+  pains          String?
+  /// 7. 提供価値① 機能的価値
+  what           String
+  /// 8. 提供価値② 情緒的価値
+  emotionalValue String?
+  /// 9. トンマナ（口調）
+  tone           String
+  /// 10. 競合との差別化ポイント
+  usp            String?
+  /// 11. 導線先
+  funnel         String?
+  /// 11の補足: 誘導する案件（投稿を作る画面の初期値）
+  offer          String?
+  /// 12. 発信しないこと
+  avoid          String?
+  /// 12の補足: 自動チェックで止める言葉
   ngWords   String[]
   updatedAt DateTime @updatedAt
 

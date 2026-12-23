@@ -352,7 +352,7 @@ function mockPostAnalysis(vars: Vars) {
     insight_draft: {
       fact: `いいね${likes}・返信${replies}。${replies > likes / 10 ? "返信が多めで、会話が生まれている" : "いいねが中心で、保存・共感型の反応"}`,
       reason: `1行目「${short(paras[0] ?? "", 20)}」で読者の状況を言い当て、${structure.some((s) => s.role === "ハードル下げ") ? "すぐできる小さな行動まで落としている" : "本文で答えを回収している"}ため`,
-      if_me: `フックの型は借り、切り口は自分の発信（${short(str(vars.concept_profile).split("\n")[0]?.replace(/^誰に: /, "") ?? "自分の読者", 20)}）に合わせて変える`,
+      if_me: `フックの型は借り、切り口は自分の発信（${short(str(vars.concept_profile).match(/【ターゲット（誰に）】\n(.+)/)?.[1] ?? "自分の読者", 20)}）に合わせて変える`,
     },
     pattern: mockClassify(post),
   };

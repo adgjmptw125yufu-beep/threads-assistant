@@ -7,6 +7,7 @@ import { aiCostNote } from "@/lib/ai/cost-note";
 import { aiUsageToday } from "@/lib/ai/usage";
 import { addDays } from "@/lib/drafts/week";
 import { formatTz } from "@/lib/time";
+import { ConceptNote } from "@/components/app/concept-note";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { WeekPlanForm } from "@/components/app/week-plan-form";
 import { OfferPill, PatternPill } from "@/components/pattern-pill";
@@ -33,6 +34,8 @@ export default async function NewWeekPlanPage() {
         </div>
         <Link href="/drafts" className="text-sm text-coral hover:underline">作った投稿案の一覧</Link>
       </div>
+
+      <ConceptNote concept={user.concept} />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <Card>

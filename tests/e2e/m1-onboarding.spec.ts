@@ -20,12 +20,12 @@ test("連携 → コンセプト設定 → プロフィール表示", async ({ p
 
   // 必須項目が空だとエラー
   await page.getByRole("button", { name: "保存してはじめる" }).click();
-  await expect(page.getByText("「誰に」を入力してください")).toBeVisible();
+  await expect(page.getByText("「ターゲット（誰に）」を入力してください")).toBeVisible();
 
   await page.getByLabel("誰に").fill("30〜40代のデスクワークで肩こりに悩む会社員");
-  await page.getByLabel("何を").fill("昼休み5分でできる肩こりストレッチ");
+  await page.getByLabel("機能的価値").fill("昼休み5分でできる肩こりストレッチ");
   await page.getByLabel("強み・実績").fill("整体師歴12年、延べ8,000人を施術");
-  await page.getByLabel("口調").fill("やさしく、です・ます調");
+  await page.getByLabel("トンマナ").fill("やさしく、です・ます調");
   await page.getByLabel("NGワード").fill("絶対、必ず治る");
   await page.getByRole("button", { name: "保存してはじめる" }).click();
 

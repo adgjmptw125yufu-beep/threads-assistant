@@ -67,15 +67,6 @@ export async function getCheckContext(userId: string): Promise<CheckContext> {
   return { ngWords: concept?.ngWords ?? [], recentHooks: await getRecentHooks(userId) };
 }
 
-function conceptVars(concept: ConceptProfile) {
-  return {
-    target: concept.target,
-    who: `${concept.what}を発信する人（強み・実績: ${concept.strengths}）`,
-    tone: concept.tone,
-    ng_words: concept.ngWords.length ? concept.ngWords.join("、") : "なし",
-  };
-}
-
 /** AIの出力をアプリの形にそろえる: 本文は1行目から始め、500文字を超える分は続きに回す */
 export function normalizeAiDraft(d: AiDraft): AiDraft {
   let body = d.body.trim();
@@ -130,7 +121,6 @@ async function callDrafts(userId: string, input: DraftInput, targets: PatternKey
     name: "post-drafts",
     schema: DraftsOutputSchema,
     vars: {
-      concept: conceptVars(concept),
       concept_text: conceptToPrompt(concept),
       theme: input.theme,
       concern: input.concern,
@@ -215,7 +205,7 @@ export async function rewriteDraft(
     name: "post-rewrite",
     schema: RewriteOutputSchema,
     vars: {
-      concept: conceptVars(concept),
+      concept_text: conceptToPrompt(concept),
       pattern_label: p.label,
       pattern_thick: p.thick.join("・"),
       pattern_thin: p.thin.length ? p.thin.join("・") : "なし",

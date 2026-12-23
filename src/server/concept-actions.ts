@@ -21,7 +21,25 @@ export async function saveConcept(_prev: ConceptFormState, formData: FormData): 
     for (const issue of parsed.error.issues) errors[String(issue.path[0])] ??= issue.message;
     return { errors };
   }
-  const data = { ...parsed.data, offer: parsed.data.offer ?? null };
+  // 空にした項目は null で上書きする（undefined のままだと前の内容が残る）
+  const { target, what, tone, strengths, ngWords, ...rest } = parsed.data;
+  const data = {
+    target,
+    what,
+    tone,
+    strengths,
+    ngWords,
+    accountName: rest.accountName ?? null,
+    bio: rest.bio ?? null,
+    character: rest.character ?? null,
+    goal: rest.goal ?? null,
+    pains: rest.pains ?? null,
+    emotionalValue: rest.emotionalValue ?? null,
+    usp: rest.usp ?? null,
+    funnel: rest.funnel ?? null,
+    avoid: rest.avoid ?? null,
+    offer: rest.offer ?? null,
+  };
   const existed = await prisma.conceptProfile.findUnique({ where: { userId } });
   await prisma.conceptProfile.upsert({ where: { userId }, create: { userId, ...data }, update: data });
   revalidatePath("/dashboard");

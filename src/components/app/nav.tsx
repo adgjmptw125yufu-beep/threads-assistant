@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, CalendarClock, FileText, Home, PenSquare, Search, Settings } from "lucide-react";
+import { BarChart3, CalendarClock, Compass, FileText, Home, PenSquare, Search, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const NAV_ITEMS = [
   { href: "/dashboard", label: "ホーム", icon: Home, ready: true },
   { href: "/research", label: "競合分析", icon: Search, ready: true },
+  { href: "/onboarding/concept", label: "アカウント設計", icon: Compass, ready: true },
   { href: "/drafts", label: "投稿案", icon: PenSquare, ready: true },
   { href: "/schedule", label: "予約", icon: CalendarClock, ready: true },
   { href: "/insights", label: "分析", icon: BarChart3, ready: true },
@@ -52,7 +53,7 @@ export function BottomNav() {
   const pathname = usePathname();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-border bg-white md:hidden">
-      {NAV_ITEMS.filter((i) => i.href !== "/reports" && i.href !== "/settings").map(({ href, label, icon: Icon, ready }) => {
+      {NAV_ITEMS.filter((i) => i.href !== "/onboarding/concept" && i.href !== "/reports" && i.href !== "/settings").map(({ href, label, icon: Icon, ready }) => {
         const active = pathname.startsWith(href.split("/").slice(0, 2).join("/"));
         const cls = cn(
           "flex flex-col items-center gap-0.5 py-2 text-[11px]",

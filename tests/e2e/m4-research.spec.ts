@@ -13,9 +13,9 @@ async function onboard(page: Page) {
   await page.goto("/api/auth/threads/login");
   await expect(page).toHaveURL(/\/onboarding\/concept/);
   await page.getByLabel("誰に").fill("30〜40代のデスクワークで肩こりに悩む会社員");
-  await page.getByLabel("何を").fill("昼休み5分でできる肩こりストレッチ");
+  await page.getByLabel("機能的価値").fill("昼休み5分でできる肩こりストレッチ");
   await page.getByLabel("強み・実績").fill("整体師歴12年、延べ8,000人を施術");
-  await page.getByLabel("口調").fill("やさしく、です・ます調");
+  await page.getByLabel("トンマナ").fill("やさしく、です・ます調");
   await page.getByRole("button", { name: "保存してはじめる" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 }

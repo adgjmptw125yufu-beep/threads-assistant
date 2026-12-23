@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { CONCEPT_FIELDS } from "@/lib/concept-fields";
 import { aiProvider } from "@/lib/ai/provider";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
@@ -49,7 +51,7 @@ export default async function DashboardPage() {
 
   const todos = [
     { done: !!account && !account.needsReauth, label: "Threadsアカウントを連携する", href: "/settings" },
-    { done: !!user.concept, label: "発信コンセプトを設定する", href: "/onboarding/concept" },
+    { done: !!user.concept, label: "アカウント設計を作る", href: "/onboarding/concept" },
     { done: finalizedComparison > 0, label: "競合を5アカウント分析して、横断比較を確定する", href: "/research" },
     { done: draftCount > 0, label: "5パターンの投稿案を作る", href: "/drafts/new" },
     { done: scheduledCount > 0, label: "投稿案を1つ予約する", href: "/drafts" },
@@ -232,22 +234,24 @@ export default async function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>発信コンセプト</CardTitle>
-            <CardDescription>AIが投稿案や分析で使う前提です</CardDescription>
+            <CardTitle>アカウント設計</CardTitle>
+            <CardDescription>AIは、この設計に沿って投稿を書きます</CardDescription>
           </CardHeader>
           <CardContent>
             {user.concept ? (
-              <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1.5 text-sm">
-                <dt className="text-muted-foreground">誰に</dt><dd>{user.concept.target}</dd>
-                <dt className="text-muted-foreground">何を</dt><dd>{user.concept.what}</dd>
-                <dt className="text-muted-foreground">強み・実績</dt><dd className="whitespace-pre-wrap">{user.concept.strengths}</dd>
-                <dt className="text-muted-foreground">オファー</dt><dd>{user.concept.offer ?? "—"}</dd>
-                <dt className="text-muted-foreground">口調</dt><dd>{user.concept.tone}</dd>
-                <dt className="text-muted-foreground">NGワード</dt><dd>{user.concept.ngWords.join("、") || "—"}</dd>
+              <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1.5 text-sm" data-testid="concept-summary">
+                {CONCEPT_FIELDS.map((f) => (
+                  <Fragment key={f.key}>
+                    <dt className="text-muted-foreground">{f.label}</dt>
+                    <dd className="line-clamp-2 whitespace-pre-line">{user.concept![f.key] || "—"}</dd>
+                  </Fragment>
+                ))}
+                <dt className="text-muted-foreground">NGワード</dt>
+                <dd>{user.concept.ngWords.join("、") || "—"}</dd>
               </dl>
             ) : (
               <Button asChild>
-                <Link href="/onboarding/concept">コンセプトを設定する</Link>
+                <Link href="/onboarding/concept">アカウント設計を作る</Link>
               </Button>
             )}
             {user.concept && (

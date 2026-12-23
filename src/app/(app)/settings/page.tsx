@@ -101,10 +101,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       <Card>
         <CardHeader>
-          <CardTitle>発信コンセプト</CardTitle>
+          <CardTitle>アカウント設計（投稿コンセプト）</CardTitle>
         </CardHeader>
         <CardContent>
-          <Link href="/onboarding/concept" className="text-sm text-coral hover:underline">コンセプトを編集する</Link>
+          <Link href="/onboarding/concept" className="text-sm text-coral hover:underline">アカウント設計を編集する</Link>
         </CardContent>
       </Card>
 

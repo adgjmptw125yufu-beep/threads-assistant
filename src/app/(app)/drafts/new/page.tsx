@@ -7,6 +7,7 @@ import type { ReportContent } from "@/lib/insights/report";
 import { getHandoffContext } from "@/lib/drafts/service";
 import { aiUsageToday } from "@/lib/ai/usage";
 import { aiProvider } from "@/lib/ai/provider";
+import { ConceptNote } from "@/components/app/concept-note";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DraftGenerateForm } from "@/components/app/draft-generate-form";
 import { PatternTable } from "@/components/pattern-pill";
@@ -41,6 +42,8 @@ export default async function NewDraftPage({ searchParams }: { searchParams: Pro
           <Link href="/drafts" className="text-coral hover:underline">作った投稿案の一覧</Link>
         </div>
       </div>
+
+      <ConceptNote concept={user.concept} />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <Card>
