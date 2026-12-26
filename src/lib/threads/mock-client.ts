@@ -80,6 +80,8 @@ interface MockStore {
   now?: number;
   /** 競合分析APIの呼び出し回数（テストでキャッシュの効き目を確かめる） */
   calls: { keyword_search: number; profile_lookup: number; profile_posts: number };
+  /** Threads側でプロフィールを変えたことにする */
+  profile?: Partial<ThreadsProfile>;
 }
 
 const g = globalThis as unknown as { __threadsMockStore?: MockStore };
@@ -145,7 +147,7 @@ export class MockThreadsClient implements ThreadsClient {
     if (!token.startsWith("mock-")) {
       throw new ThreadsApiError("token", "Invalid OAuth access token", 400, 190);
     }
-    return { ...MOCK_USER };
+    return { ...MOCK_USER, ...mockStore().profile };
   }
 
   async createTextContainer(token: string, threadsUserId: string, input: CreateContainerInput): Promise<{ id: string }> {

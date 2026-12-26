@@ -17,12 +17,14 @@ import { ScheduleStatusBadge } from "@/components/app/status-badge";
 import { markNotificationsReadAction } from "@/server/draft-actions";
 import { CheckCircle2, Circle } from "lucide-react";
 import { LoopCard } from "@/components/app/loop-card";
+import { refreshProfileAction } from "@/server/settings-actions";
 import { loadLoopFacts } from "@/lib/loop/status";
 import { taskLabel } from "@/lib/ai/registry";
 import { Prisma } from "@prisma/client";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ profile?: string }> }) {
   const user = await requireUser();
+  const { profile: profileResult } = await searchParams;
   const account = user.account;
   const notifications = await prisma.notification.findMany({
     where: { userId: user.id, readAt: null },
@@ -92,6 +94,14 @@ export default async function DashboardPage() {
                   非公開アカウントの場合、{formatTz(account.permissionExpiresAt, user.timezone, "yyyy/MM/dd")}までに再連携が必要です
                 </p>
               )}
+              {!account.needsReauth && account.tokenCiphertext && (
+                <form action={refreshProfileAction}>
+                  <Button type="submit" variant="outline" size="sm" data-testid="refresh-profile">プロフィールを更新</Button>
+                </form>
+              )}
+              {profileResult === "ok" && <p className="text-success" role="status">Threadsの最新のプロフィールを取り込みました</p>}
+              {profileResult === "error" && <p className="text-danger" role="alert">取り込めませんでした。少し待ってからもう一度押してください</p>}
+              {profileResult === "reauth" && <p className="text-danger" role="alert">連携が切れています。設定画面から再連携してください</p>}
             </div>
           </CardContent>
         </Card>

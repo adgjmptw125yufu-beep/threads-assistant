@@ -53,3 +53,16 @@ test("アカウント設計: シートから貼り付け → 保存 → 投稿�
   await page.goto("/drafts/new");
   await expect(page.getByTestId("concept-note")).toContainText("お手本の投稿 2件");
 });
+
+test("ホームの「プロフィールを更新」で、Threadsの最新の名前になる", async ({ page }) => {
+  await page.goto("/api/auth/threads/login");
+  await expect(page).toHaveURL(/\/onboarding\/concept/);
+  sql(`UPDATE "ThreadsAccount" SET username = 'old_name', name = '古い名前'`);
+  await page.goto("/dashboard");
+  const card = page.getByTestId("profile-card");
+  await expect(card).toContainText("@old_name");
+  await page.getByTestId("refresh-profile").click();
+  await expect(card).toContainText("最新のプロフィールを取り込みました");
+  await expect(card).toContainText("@demo_seitai");
+  await expect(card).toContainText("デモ整体師");
+});

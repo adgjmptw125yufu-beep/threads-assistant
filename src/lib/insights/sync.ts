@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { redactSecrets } from "@/lib/crypto";
 import { ThreadsApiError, threadsClient, type PostInsights } from "@/lib/threads";
-import { getAccessToken, markNeedsReauthIfNeeded } from "@/lib/threads/tokens";
+import { getAccessToken, markNeedsReauthIfNeeded, refreshProfile } from "@/lib/threads/tokens";
 import { todayInTz } from "@/lib/ai/usage";
 import { classifyUnlabeled } from "./classify";
 
@@ -156,6 +156,7 @@ export interface SyncResult {
 export async function syncAccount(userId: string, now = new Date(), opts: { full?: boolean } = {}): Promise<SyncResult> {
   const result: SyncResult = { imported: 0, metrics: 0, classified: 0 };
   try {
+    await refreshProfile(userId);
     result.imported = (await importPosts(userId, opts)).imported;
     result.metrics = await captureDailyPostMetrics(userId, now);
     await captureAccountDaily(userId, now);

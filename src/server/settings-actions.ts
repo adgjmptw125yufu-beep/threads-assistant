@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { destroySession, getSessionUserId } from "@/lib/auth/session";
+import { ThreadsApiError } from "@/lib/threads";
+import { markNeedsReauthIfNeeded, refreshProfile } from "@/lib/threads/tokens";
 import { isValidTimeZone } from "@/lib/time";
 import { deleteAllUserData, revokeConnection } from "@/lib/account-deletion";
 import { hasApiScopes } from "@/lib/research/api-mode";
@@ -38,6 +40,21 @@ export async function savePreferences(_prev: PrefsState, formData: FormData): Pr
   await prisma.user.update({ where: { id: userId }, data: parsed.data });
   revalidatePath("/settings");
   return { saved: true };
+}
+
+/** Threadsで変えた名前・アイコン・ユーザーネームを、いま取り直す */
+export async function refreshProfileAction() {
+  const userId = await uid();
+  let result = "ok";
+  try {
+    await refreshProfile(userId);
+  } catch (e) {
+    if (!(e instanceof ThreadsApiError)) throw e;
+    await markNeedsReauthIfNeeded(userId, e);
+    result = e.needsReauth ? "reauth" : "error";
+  }
+  revalidatePath("/", "layout");
+  redirect(`/dashboard?profile=${result}`);
 }
 
 /** 連携解除: トークンを削除する（分析データは残る） */

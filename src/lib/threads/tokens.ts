@@ -4,6 +4,7 @@ import { env, threadsScopes } from "@/lib/env";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { ThreadsApiError } from "./errors";
 import { threadsClient } from "./index";
+import type { ThreadsProfile } from "./types";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -29,6 +30,23 @@ export function refreshDecision(
   return "refresh";
 }
 
+function profileData(me: ThreadsProfile) {
+  return {
+    username: me.username,
+    name: me.name ?? null,
+    profilePictureUrl: me.threads_profile_picture_url || null,
+    biography: me.threads_biography ?? null,
+    isVerified: !!me.is_verified,
+  };
+}
+
+/** Threadsで変えた名前・アイコン・ユーザーネームなどを取り直して保存する（アイコンのURLは期限があるので毎日取り直す） */
+export async function refreshProfile(userId: string): Promise<void> {
+  const { token, account } = await getAccessToken(userId);
+  const me = await threadsClient().getMe(token);
+  await prisma.threadsAccount.update({ where: { id: account.id }, data: profileData(me) });
+}
+
 /**
  * OAuth の認可コードからアカウントを連携し、ユーザーIDを返す。
  * 短期トークン → 長期トークンに交換し、暗号化して保存する。
@@ -41,11 +59,7 @@ export async function connectAccountFromCode(code: string): Promise<string> {
 
   const now = new Date();
   const data = {
-    username: me.username,
-    name: me.name ?? null,
-    profilePictureUrl: me.threads_profile_picture_url || null,
-    biography: me.threads_biography ?? null,
-    isVerified: !!me.is_verified,
+    ...profileData(me),
     tokenCiphertext: encryptSecret(long.access_token, env().TOKEN_ENC_KEY),
     tokenExpiresAt: new Date(now.getTime() + long.expires_in * 1000),
     tokenIssuedAt: now,

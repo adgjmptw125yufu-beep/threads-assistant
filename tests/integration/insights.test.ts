@@ -53,6 +53,17 @@ describe("importing own posts and insights", () => {
     expect(acc.insightsSyncedAt).not.toBeNull();
   });
 
+  it("Threads側で変えた名前・ユーザーネーム・アイコンを、毎日の取り込みで反映する（アカウント番号は同じ）", async () => {
+    const userId = await setupUser();
+    const before = await prisma.threadsAccount.findUniqueOrThrow({ where: { userId } });
+    mockStore().profile = { username: "new_name", name: "新しい名前", threads_profile_picture_url: "https://example.com/new.jpg" };
+    await runInsightsJob("daily", new Date());
+    const after = await prisma.threadsAccount.findUniqueOrThrow({ where: { userId } });
+    expect(after).toMatchObject({ username: "new_name", name: "新しい名前", profilePictureUrl: "https://example.com/new.jpg" });
+    expect(after.threadsUserId).toBe(before.threadsUserId);
+    expect(after.tokenCiphertext).toBe(before.tokenCiphertext);
+  });
+
   it("is idempotent on the same day (no duplicate posts or metrics)", async () => {
     const userId = await setupUser();
     const now = new Date();
