@@ -30,7 +30,7 @@ export default async function NewWeekPlanPage() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">1週間分の投稿を作る</h1>
-          <p className="text-sm text-muted-foreground">7日分（1日1投稿）をまとめて作ります。案件への誘導は1〜2回だけにして、ほかの日は5つの型を順に使います。</p>
+          <p className="text-sm text-muted-foreground">7日分（1日1回または2回）をまとめて作ります。案件への誘導は1〜2回だけにして、ほかは5つの型を順に使います。</p>
         </div>
         <Link href="/drafts" className="text-sm text-coral hover:underline">作った投稿案の一覧</Link>
       </div>
@@ -54,7 +54,7 @@ export default async function NewWeekPlanPage() {
             <div className="flex flex-wrap gap-1.5">
               {PATTERN_KEYS.map((k) => <PatternPill key={k} pattern={k} />)}
             </div>
-            <p className="text-muted-foreground">5つの型をすべて1回以上使います。週1回の誘導なら、余る1日はこれまで成績が一番良い型をもう1回使います。</p>
+            <p className="text-muted-foreground">5つの型をすべて1回以上使います。余る枠には、これまで成績が一番良い型をもう1回使います。1日2回のときは、同じ日の2件を別の型・別のテーマにします。</p>
             <div className="flex items-center gap-2"><OfferPill /><span className="text-muted-foreground">は1日目には置かず、2回のときは間をあけます</span></div>
           </CardContent>
         </Card>

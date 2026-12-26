@@ -55,3 +55,23 @@ test("1週間分: 誘導2回＋5つの型 → 7日分が並ぶ → まとめて�
   await expect(page.getByTestId("schedule-week")).toHaveCount(0);
   expect(sql(`SELECT count(*) FROM "ScheduledPost" WHERE status = 'scheduled'`)).toBe("7");
 });
+
+test("1日2回: 2つの時刻を選ぶと14件が並び、まとめて予約できる", async ({ page }) => {
+  await onboard(page);
+  await page.goto("/drafts/week/new");
+  await page.getByTestId("per-day-2").click();
+  await page.getByLabel("投稿時刻（1つ目）").fill("20:00");
+  await page.getByLabel("投稿時刻（2つ目）").fill("20:00");
+  await expect(page.getByTestId("generate-week")).toBeDisabled();
+  await page.getByLabel("投稿時刻（2つ目）").fill("07:30");
+  await page.getByLabel("誘導する案件（必須）").fill("オンライン個別ケア");
+  await page.getByTestId("generate-week").click();
+  await expect(page).toHaveURL(/\/drafts\/week\/[^/]+$/, { timeout: 30_000 });
+  const days = page.getByTestId("week-day");
+  await expect(days).toHaveCount(14);
+  await expect(days.nth(0)).toContainText("1日目の1回目");
+  await expect(days.nth(0)).toContainText("07:30");
+  await expect(days.nth(1)).toContainText("20:00");
+  await page.getByTestId("schedule-week").click();
+  await expect(page.getByTestId("week-scheduled")).toContainText("14件を予約しました");
+});

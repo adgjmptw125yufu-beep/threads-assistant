@@ -86,6 +86,8 @@ export async function regenerateDraftAction(formData: FormData) {
 const weekSchema = z.object({
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "開始日を選んでください"),
   time: z.string().regex(/^\d{2}:\d{2}$/, "投稿する時刻を選んでください"),
+  perDay: z.enum(["1", "2"]).default("1"),
+  time2: z.string().regex(/^\d{2}:\d{2}$/, "2回目の投稿時刻を選んでください").optional(),
   offerCount: z.enum(["1", "2"], { message: "案件に誘導する回数を選んでください" }).transform((v) => Number(v) as 1 | 2),
   offer: z.string().trim().min(1, "誘導する案件を入力してください").max(500),
   topics: z.string().trim().max(500).optional().transform((v) => v || undefined),
@@ -97,7 +99,12 @@ export async function generateWeekAction(_prev: GenerateState, formData: FormDat
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "入力を確認してください" };
   const concept = await prisma.conceptProfile.findUnique({ where: { userId } });
   if (!concept) return { error: "先にアカウント設計を設定してください" };
-  const input = parsed.data;
+  const { perDay, time2, ...rest } = parsed.data;
+  if (perDay === "2" && !time2) return { error: "2回目の投稿時刻を選んでください" };
+  if (perDay === "2" && time2 === rest.time) return { error: "1回目と2回目は、別の時刻にしてください" };
+  // 早いほうを1回目にする
+  const [first, second] = perDay === "2" ? [rest.time, time2!].sort() : [rest.time, undefined];
+  const input = { ...rest, time: first, ...(second ? { time2: second } : {}) };
   let batchId: string;
   try {
     batchId = await generateWeekPlan(userId, input);
@@ -116,7 +123,7 @@ export async function scheduleWeekAction(formData: FormData) {
   let query: string;
   try {
     const r = await scheduleWeekPlan(userId, batchId);
-    const skipped = r.skipped.map((s) => `${s.day}日目: ${s.reason}`).join("／");
+    const skipped = r.skipped.map((s) => `${s.label}: ${s.reason}`).join("／");
     query = `scheduled=${r.scheduled}${skipped ? `&skipped=${encodeURIComponent(skipped)}` : ""}`;
   } catch (e) {
     query = `error=${encodeURIComponent(errorText(e))}`;

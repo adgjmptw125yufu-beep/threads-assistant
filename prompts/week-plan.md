@@ -17,15 +17,16 @@
 - 空欄の項目は、書かれている項目から無理のない範囲で考える
 
 # 1週間の投稿プランを作る
-{{start_label}} から7日間、1日1投稿、合計7投稿を作ってください。
+{{start_label}} から7日間、1日{{per_day}}投稿、合計**{{total}}投稿**を作ってください。
 {{days}}
 
 ## 投稿の割り振り（必ず守る）
 - 案件に直接誘導する投稿（"kind": "offer"）は **{{offer_count}}件** だけ
 - 残りの{{regular_count}}件（"kind": "regular"）は、5つの型（フック重視型・共感型・問いかけ型・有益ノウハウ型・体験談型）を **すべて1回以上** 使う
 - {{extra_rule}}
+- {{slot_rule}}
 - 誘導投稿は、価値を届ける投稿が何日か続いたあとに置く。2件のときは間を2日以上あける。1日目には置かない
-- 7つの投稿のテーマは重ねない。1週間を通してターゲットの悩みが少しずつ軽くなる流れにする
+- {{total}}件の投稿のテーマは重ねない。1週間を通してターゲットの悩みが少しずつ軽くなる流れにする
 
 ## 誘導する案件
 {{offer}}
@@ -70,7 +71,7 @@
 
 出力は次のJSONのみ:
 { "week_theme": string,
-  "posts": [{ "day": 1〜7, "kind": "regular"|"offer",
+  "posts": [{ "day": 1〜7, "slot": 1|2, "kind": "regular"|"offer",
     "pattern": "hook"|"empathy"|"question"|"howto"|"story",
     "theme": string, "hook": string, "body": string, "continuation": [string],
     "cta_text": string, "emphasis_note": string, "aim": string }] }

@@ -1,3 +1,4 @@
+import { planLabel } from "@/lib/drafts/week";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
@@ -46,7 +47,7 @@ export default async function DraftsPage() {
       )}
       {[...batches.entries()].map(([key, list]) => {
         const week = list[0].planDay != null;
-        list.sort((a, b) => (week ? (a.planDay ?? 0) - (b.planDay ?? 0) : PATTERN_KEYS.indexOf(a.pattern) - PATTERN_KEYS.indexOf(b.pattern)));
+        list.sort((a, b) => (week ? (a.planDay ?? 0) - (b.planDay ?? 0) || (a.plannedAt?.getTime() ?? 0) - (b.plannedAt?.getTime() ?? 0) : PATTERN_KEYS.indexOf(a.pattern) - PATTERN_KEYS.indexOf(b.pattern)));
         const href = week ? `/drafts/week/${list[0].batchId}` : list[0].batchId ? `/drafts/batch/${list[0].batchId}` : `/drafts/${list[0].id}`;
         return (
           <Card key={key}>
@@ -61,7 +62,7 @@ export default async function DraftsPage() {
                 {list.map((d) => (
                   <li key={d.id}>
                     <Link href={`/drafts/${d.id}`} className="flex flex-wrap items-center gap-2 py-2 text-sm hover:bg-muted/50">
-                      {d.planDay != null && <span className="w-12 text-xs text-muted-foreground">{d.planDay}日目</span>}
+                      {d.planDay != null && <span className="min-w-12 text-xs text-muted-foreground">{planLabel(d)}</span>}
                       {isOfferDraft(d) && <OfferPill />}
                       {/* 誘導の投稿は、スマホでは型のラベルを省いて1行目を読めるようにする */}
                       <PatternPill pattern={d.pattern} className={isOfferDraft(d) ? "hidden sm:inline-flex" : undefined} />

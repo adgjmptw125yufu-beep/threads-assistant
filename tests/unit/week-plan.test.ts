@@ -36,6 +36,16 @@ describe("1週間分の投稿プランの検査", () => {
     // 日付の重なり
     expect(checkWeekPlan({ ...p, posts: p.posts.map((x) => ({ ...x, day: x.day === 7 ? 6 : x.day })) }, 1)).toContain("1〜7");
   });
+  it("1日2投稿: 14件で、同じ日は1回目と2回目に分かれる", () => {
+    for (const offerCount of [1, 2]) {
+      const p = WeekPlanOutputSchema.parse(runMockTask("week-plan", { offer_count: offerCount, per_day: 2 }));
+      expect(p.posts).toHaveLength(14);
+      expect(checkWeekPlan(p, offerCount, 2)).toBeNull();
+      expect(checkWeekPlan({ ...p, posts: p.posts.filter((x) => x.slot === 1) }, offerCount, 2)).toContain("14件ちょうど");
+      expect(checkWeekPlan({ ...p, posts: p.posts.map((x) => ({ ...x, slot: 1 })) }, offerCount, 2)).toContain("slot");
+      expect(checkWeekPlan({ ...p, posts: p.posts.map((x) => ({ ...x, slot: x.slot! - 1 })) }, offerCount, 2)).toContain("slot");
+    }
+  });
   it("2件の誘導が続いているとやり直し", () => {
     const p = plan(2);
     const offers = p.posts.filter((x) => x.kind === "offer").map((x) => x.day);
@@ -62,7 +72,9 @@ describe("1週間分の投稿プランの検査", () => {
     const days = weekDays({ startDate: "2026-12-14", time: "07:30" }, "Asia/Tokyo");
     expect(days).toHaveLength(7);
     expect(days[0]).toMatchObject({ day: 1, date: "2026-12-14", label: "12/14（月）" });
-    expect(days[0].at.toISOString()).toBe("2026-12-13T22:30:00.000Z");
+    expect(days[0].at.map((d) => d.toISOString())).toEqual(["2026-12-13T22:30:00.000Z"]);
+    const twice = weekDays({ startDate: "2026-12-14", time: "07:30", time2: "20:00" }, "Asia/Tokyo");
+    expect(twice[0].at[1].toISOString()).toBe("2026-12-14T11:00:00.000Z");
     expect(days[6].label).toBe("12/20（日）");
   });
 });

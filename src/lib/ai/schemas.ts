@@ -24,9 +24,11 @@ export type AiDraft = z.infer<typeof DraftSchema>;
 export const DraftsOutputSchema = z.object({ drafts: z.array(DraftSchema) });
 export type DraftsOutput = z.infer<typeof DraftsOutputSchema>;
 
-/** 1週間分の投稿プラン（7日・1日1投稿。案件への誘導は1〜2件、ほかは5つの型をすべて使う） */
+/** 1週間分の投稿プラン（7日・1日1〜2投稿。案件への誘導は1〜2件、ほかは5つの型をすべて使う） */
 export const WeekPostSchema = z.object({
   day: z.number(),
+  /** その日の何回目か（1日1投稿なら 1。前の形の依頼への回答には無い） */
+  slot: z.number().optional(),
   kind: z.enum(["regular", "offer"]),
   pattern: PatternEnum,
   theme: z.string(),

@@ -6,7 +6,7 @@ import { resetMockStore } from "@/lib/threads/mock-client";
 import { setAiProviderOverride } from "@/lib/ai/provider";
 import { AiManualPending } from "@/lib/ai/manual";
 import { runMockTask } from "@/lib/ai/mock";
-import { generateWeekPlan, scheduleWeekPlan, addDays, type WeekInput } from "@/lib/drafts/week";
+import { generateWeekPlan, scheduleWeekPlan, planLabel, addDays, type WeekInput } from "@/lib/drafts/week";
 import { generateDraftBatch, regenerateDraft, rewriteDraft } from "@/lib/drafts/service";
 import { formatTz } from "@/lib/time";
 import { resumeWithAnswer } from "@/server/ai-resume";
@@ -80,6 +80,17 @@ describe("1週間分の投稿プラン", () => {
     expect(await scheduleWeekPlan(userId, id)).toEqual({ scheduled: 0, skipped: [] });
   });
 
+  it("1日2投稿なら14件を作り、毎日2つの時刻でまとめて予約できる", async () => {
+    const userId = await setupUser();
+    const id = await generateWeekPlan(userId, { ...input(2), time2: "20:00" });
+    const drafts = await prisma.postDraft.findMany({ where: { batchId: id }, orderBy: { plannedAt: "asc" } });
+    expect(drafts.map((d) => d.planDay)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7]);
+    expect(drafts.map((d) => formatTz(d.plannedAt!, "Asia/Tokyo", "HH:mm"))).toEqual(Array(7).fill(["07:30", "20:00"]).flat());
+    expect(drafts.filter((d) => d.ctaType === "offer")).toHaveLength(2);
+    expect(planLabel(drafts[5])).toBe("3日目の2回目");
+    expect(await scheduleWeekPlan(userId, id)).toEqual({ scheduled: 14, skipped: [] });
+  });
+
   it("過ぎた日の投稿は飛ばして、理由を返す", async () => {
     const userId = await setupUser();
     const id = await generateWeekPlan(userId, input(1));
@@ -87,7 +98,7 @@ describe("1週間分の投稿プラン", () => {
     await prisma.postDraft.update({ where: { id: day1.id }, data: { plannedAt: new Date(Date.now() - 3600_000) } });
     const r = await scheduleWeekPlan(userId, id);
     expect(r.scheduled).toBe(6);
-    expect(r.skipped).toEqual([{ day: 1, reason: expect.stringContaining("過ぎています") }]);
+    expect(r.skipped).toEqual([{ label: "1日目", reason: expect.stringContaining("過ぎています") }]);
   });
 
   it("プランの投稿は「このパターンだけ作り直す」をしない（誘導が消えないように）", async () => {

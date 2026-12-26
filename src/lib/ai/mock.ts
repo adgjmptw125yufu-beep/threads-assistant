@@ -172,20 +172,22 @@ function borrowReview(item: string, hr: NonNullable<ReportVars["cross_comparison
   };
 }
 
-const WEEK_TOPICS = ["朝のこわばり", "昼休みの5分", "夕方の重さ", "寝る前の習慣", "座り方のくせ", "スマホを見る姿勢", "休日のリセット"];
+const WEEK_TOPICS = ["朝のこわばり", "昼休みの5分", "夕方の重さ", "寝る前の習慣", "座り方のくせ", "スマホを見る姿勢", "休日のリセット", "通勤電車の立ち方", "おやつ休憩", "会議が続く日", "お風呂の時間", "週末のまとめ寝", "カバンの重さ", "目の疲れ"];
 
 /** 1週間分の投稿プラン（モック）。誘導1件なら5日目、2件なら4日目と7日目に置く */
 function mockWeekPlan(vars: Vars) {
   const offerCount = Number(vars.offer_count) === 2 ? 2 : 1;
   const offerDays = offerCount === 2 ? [4, 7] : [5];
+  const perDay = Number(vars.per_day) === 2 ? 2 : 1;
   const best = (str(vars.best_pattern) || "howto") as PatternKey;
-  const regularPatterns: PatternKey[] = ["hook", "empathy", "howto", "question", "story", ...(offerCount === 1 ? [best] : [])];
+  const regularPatterns: PatternKey[] = ["hook", "empathy", "howto", "question", "story", ...(perDay === 2 ? (["hook", "empathy", "howto", "question", "story"] as const) : []), ...(perDay === 2 || offerCount === 1 ? [best] : [])];
   const offer = str(vars.offer, "個別のご相談");
   let r = 0;
-  const posts = Array.from({ length: 7 }, (_, i) => {
-    const day = i + 1;
+  const posts = Array.from({ length: 7 * perDay }, (_, i) => {
+    const day = Math.floor(i / perDay) + 1;
+    const slot = (i % perDay) + 1;
     const theme = WEEK_TOPICS[i];
-    if (offerDays.includes(day)) {
+    if (slot === 1 && offerDays.includes(day)) {
       const hook = `${short(offer, 16)}を始めた理由`;
       const cta = "くわしくはプロフィールのリンクからどうぞ";
       const body = [
@@ -199,11 +201,11 @@ function mockWeekPlan(vars: Vars) {
         "",
         cta,
       ].join("\n");
-      return { day, kind: "offer" as const, pattern: "story" as PatternKey, theme: `${theme}と${short(offer, 10)}`, hook, body, continuation: [], cta_text: cta, emphasis_note: "合う人・合わない人を書いて、押し売りにならないようにしました", aim: "価値を届ける投稿が続いたあとなので、案件を知ってもらう日にしました" };
+      return { day, slot, kind: "offer" as const, pattern: "story" as PatternKey, theme: `${theme}と${short(offer, 10)}`, hook, body, continuation: [], cta_text: cta, emphasis_note: "合う人・合わない人を書いて、押し売りにならないようにしました", aim: "価値を届ける投稿が続いたあとなので、案件を知ってもらう日にしました" };
     }
-    const pattern = regularPatterns[r++];
+    const pattern = regularPatterns[r++ % regularPatterns.length];
     const d = mockDraft(pattern, { ...vars, theme, concern: `${theme}がつらい`, message: "小さく始めれば、今日から変えられる", offer: "" });
-    return { day, kind: "regular" as const, pattern, theme, hook: d.hook, body: d.body, continuation: d.continuation, cta_text: d.cta.text, emphasis_note: d.emphasis_note, aim: `${getPatternLabel(pattern)}で、${theme}の悩みに寄りそう日にしました` };
+    return { day, slot, kind: "regular" as const, pattern, theme, hook: d.hook, body: d.body, continuation: d.continuation, cta_text: d.cta.text, emphasis_note: d.emphasis_note, aim: `${getPatternLabel(pattern)}で、${theme}の悩みに寄りそう日にしました` };
   });
   return { week_theme: `${str(vars.target_short, "読者")}の1週間を少し楽にする`, posts };
 }

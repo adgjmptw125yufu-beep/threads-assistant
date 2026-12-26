@@ -1,3 +1,4 @@
+import { planLabel } from "@/lib/drafts/week";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
@@ -44,7 +45,7 @@ export default async function DraftPage({ params, searchParams }: { params: Prom
       <div className="flex flex-wrap items-center gap-2">
         {offer && <OfferPill />}
         <PatternPill pattern={p.key} />
-        {draft.planDay != null && <Badge>{draft.planDay}日目</Badge>}
+        {draft.planDay != null && <Badge>{planLabel(draft)}</Badge>}
         {!offer && <Badge>太くする要素: {p.thick.join("・")}</Badge>}
         <DraftStatusBadge status={draft.status} />
       </div>

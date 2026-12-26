@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { getPattern, PATTERN_KEYS } from "@/lib/patterns";
 import { isOfferDraft } from "@/lib/checks";
+import { planLabel } from "@/lib/drafts/week";
 import { formatTz } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { DraftCard } from "@/components/app/draft-card";
@@ -22,7 +23,7 @@ export default async function WeekPlanPage({
   const user = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
-  const drafts = await prisma.postDraft.findMany({ where: { userId: user.id, batchId: id, planDay: { not: null } }, orderBy: { planDay: "asc" } });
+  const drafts = await prisma.postDraft.findMany({ where: { userId: user.id, batchId: id, planDay: { not: null } }, orderBy: [{ planDay: "asc" }, { plannedAt: "asc" }] });
   if (!drafts.length) notFound();
   const tz = user.timezone;
   const input = (drafts[0].input ?? {}) as { weekTheme?: string; offer?: string };
@@ -50,7 +51,7 @@ export default async function WeekPlanPage({
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-white p-4 text-sm" data-testid="week-summary">
         <p>
-          案件への誘導 <strong>{offers.length}件</strong>
+          全{drafts.length}件<span className="text-muted-foreground"> ・ </span>案件への誘導 <strong>{offers.length}件</strong>
           <span className="text-muted-foreground"> ・ </span>
           {patternCount.map(({ k, n }, i) => (
             <span key={k}>
@@ -77,7 +78,7 @@ export default async function WeekPlanPage({
           return (
             <li key={d.id} className="space-y-2" data-testid="week-day" data-day={d.planDay}>
               <div className="flex flex-wrap items-baseline gap-2">
-                <h2 className="font-semibold">{d.planDay}日目{d.plannedAt && ` ・ ${formatTz(d.plannedAt, tz, "M/d（E） HH:mm")}`}</h2>
+                <h2 className="font-semibold">{planLabel(d)}{d.plannedAt && ` ・ ${formatTz(d.plannedAt, tz, "M/d（E） HH:mm")}`}</h2>
                 <span className="text-sm text-muted-foreground">{d.theme}</span>
               </div>
               <DraftCard draft={d} back={`/drafts/week/${id}`} />
