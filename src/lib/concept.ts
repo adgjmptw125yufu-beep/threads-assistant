@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CONCEPT_FIELDS, type ConceptKey } from "./concept-fields";
+import { CONCEPT_FIELDS, SAMPLE_POSTS_MAX, splitSamplePosts, type ConceptKey } from "./concept-fields";
 
 /** NGワードの入力（カンマ・読点・改行区切り）を配列にする */
 export function parseNgWords(raw: string): string[] {
@@ -38,6 +38,12 @@ export const conceptSchema = z.object({
   usp: optional("usp"),
   funnel: optional("funnel"),
   avoid: optional("avoid"),
+  samplePosts: z
+    .string()
+    .transform((v) => v.replace(/\r\n/g, "\n").trim())
+    .pipe(z.string().max(SAMPLE_POSTS_MAX, `「お手本の投稿」は合わせて${SAMPLE_POSTS_MAX}文字以内にしてください`))
+    .optional()
+    .transform((v) => v || undefined),
   strengths: z.string().trim().max(1000, "「強み・実績」は1000文字以内にしてください").default(""),
   offer: z.string().trim().max(500, "「誘導する案件」は500文字以内にしてください").optional().transform((v) => v || undefined),
   ngWords: z.string().max(2000, "「NGワード」は2000文字以内にしてください").default("").transform(parseNgWords),
@@ -61,6 +67,11 @@ export function conceptToPrompt(c: ConceptForPrompt): string {
     }),
     `【NGワード】\n${c.ngWords.length ? c.ngWords.join("、") : "なし"}`,
   ].join("\n\n");
+}
+
+/** 投稿を書くプロンプトに渡す、お手本の投稿（なければ「なし」） */
+export function samplePostsToPrompt(text: string | null | undefined): string {
+  return splitSamplePosts(text).map((p, i) => `<お手本 ${i + 1}>\n${p}\n</お手本 ${i + 1}>`).join("\n") || "なし";
 }
 
 /** 見出しなどに使う、ターゲットの短い言い方 */

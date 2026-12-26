@@ -56,7 +56,7 @@ describe("アカウント設計", () => {
       accountName: "設計1", bio: "設計2", character: "設計3", goal: "設計4", target: "設計5", pains: "設計6",
       what: "設計7", emotionalValue: "設計8", tone: "設計9", usp: "設計10", funnel: "設計11", avoid: "設計12",
     };
-    await prisma.conceptProfile.update({ where: { userId }, data: design });
+    await prisma.conceptProfile.update({ where: { userId }, data: { ...design, samplePosts: "お手本A\n---\nお手本B" } });
     const ids = [
       await pending(generateDraftBatch(userId, INPUT)),
       await pending(generateWeekPlan(userId, { startDate: "2030-01-07", time: "07:30", offerCount: 1, offer: "個別相談" })),
@@ -66,6 +66,7 @@ describe("アカウント設計", () => {
       const { prompt } = await prisma.aiRequest.findUniqueOrThrow({ where: { id } });
       for (const v of Object.values(design)) expect(prompt).toContain(`】\n${v}\n`);
       expect(prompt).toContain("アカウント設計の守り方");
+      expect(prompt).toContain("<お手本 2>\nお手本B\n</お手本 2>");
       expect(prompt).not.toMatch(/\{\{/);
     }
   });

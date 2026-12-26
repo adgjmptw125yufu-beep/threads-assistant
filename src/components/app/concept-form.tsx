@@ -2,16 +2,16 @@
 
 import { useActionState, useState } from "react";
 import { saveConcept, type ConceptFormState } from "@/server/concept-actions";
-import { CONCEPT_COUNT, CONCEPT_FIELDS, countFilled, parseConceptPaste, type ConceptKey } from "@/lib/concept-fields";
+import { CONCEPT_COUNT, CONCEPT_FIELDS, countFilled, parseConceptPaste, samplePostsFromCells, splitSamplePosts, type ConceptKey } from "@/lib/concept-fields";
 import { visibleLength } from "@/lib/checks/text";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 
-type ExtraKey = "strengths" | "offer" | "ngWords";
+type ExtraKey = "strengths" | "offer" | "ngWords" | "samplePosts";
 type Values = Record<ConceptKey | ExtraKey, string>;
 
 interface Props {
-  initial?: (Partial<Record<ConceptKey | "strengths" | "offer", string | null>> & { ngWords: string[] }) | null;
+  initial?: (Partial<Record<ConceptKey | "strengths" | "offer" | "samplePosts", string | null>> & { ngWords: string[] }) | null;
   onboarding?: boolean;
 }
 
@@ -45,11 +45,13 @@ export function ConceptForm({ initial, onboarding }: Props) {
     strengths: initial?.strengths ?? "",
     offer: initial?.offer ?? "",
     ngWords: initial?.ngWords.join("、") ?? "",
+    samplePosts: initial?.samplePosts ?? "",
   }));
   const [paste, setPaste] = useState("");
   const [pasteResult, setPasteResult] = useState<{ ok: boolean; text: string } | null>(null);
   const set = (key: keyof Values, v: string) => setValues((s) => ({ ...s, [key]: v }));
   const filled = countFilled(values);
+  const sampleCount = splitSamplePosts(values.samplePosts).length;
   const errorCount = Object.keys(state.errors ?? {}).length;
 
   function readPaste() {
@@ -137,6 +139,33 @@ export function ConceptForm({ initial, onboarding }: Props) {
             </div>
           );
         })}
+        <div className="space-y-1.5 border-t border-border pt-6">
+          <Label htmlFor="samplePosts">お手本の投稿（任意）</Label>
+          <p id="samplePosts-hint" className="text-xs text-muted-foreground">
+            「こんな感じで書いてほしい」という投稿例を入れます。AIは書き方（1行目・改行・語りかけ方など）だけを参考にして、中身は新しく考えます。
+            投稿と投稿のあいだには「---」だけの行を入れてください。表のマスをまとめてコピーして貼ると、自動で区切ります。
+          </p>
+          <Textarea
+            id="samplePosts"
+            name="samplePosts"
+            value={values.samplePosts}
+            onChange={(e) => set("samplePosts", e.target.value)}
+            onPaste={(e) => {
+              const cells = samplePostsFromCells(e.clipboardData.getData("text/plain"));
+              if (!cells) return;
+              e.preventDefault();
+              const { selectionStart: a, selectionEnd: b, value } = e.currentTarget;
+              const parts = [value.slice(0, a).trim(), cells, value.slice(b).trim()].filter(Boolean);
+              set("samplePosts", parts.join("\n---\n"));
+            }}
+            rows={Math.min(20, Math.max(8, values.samplePosts.split("\n").length + 1))}
+            placeholder={"1つ目の投稿\n---\n2つ目の投稿\n---\n3つ目の投稿"}
+            aria-describedby="samplePosts-hint"
+            aria-invalid={!!state.errors?.samplePosts}
+          />
+          {sampleCount > 0 && <p className="text-xs text-muted-foreground" data-testid="sample-count">{sampleCount}件のお手本として読み取っています</p>}
+          {state.errors?.samplePosts && <p className="text-xs text-danger">{state.errors.samplePosts}</p>}
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={pending}>
             {pending ? "保存中…" : onboarding ? "保存してはじめる" : "保存する"}

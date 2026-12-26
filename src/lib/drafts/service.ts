@@ -5,7 +5,7 @@ import { runAiTask } from "@/lib/ai/client";
 import { consumeAiQuota } from "@/lib/ai/usage";
 import { AiError } from "@/lib/ai/errors";
 import { DraftsOutputSchema, RewriteOutputSchema, type AiDraft } from "@/lib/ai/schemas";
-import { conceptToPrompt } from "@/lib/concept";
+import { conceptToPrompt, samplePostsToPrompt } from "@/lib/concept";
 import { getPattern, PATTERN_KEYS, patternsAsMarkdownTable, type PatternKey } from "@/lib/patterns";
 import { isOfferDraft, runChecks, type CheckContext, type CheckResult } from "@/lib/checks";
 import { firstLine, normalizeParts } from "@/lib/checks/text";
@@ -122,6 +122,7 @@ async function callDrafts(userId: string, input: DraftInput, targets: PatternKey
     schema: DraftsOutputSchema,
     vars: {
       concept_text: conceptToPrompt(concept),
+      sample_posts: samplePostsToPrompt(concept.samplePosts),
       theme: input.theme,
       concern: input.concern,
       message: input.message,
@@ -206,6 +207,7 @@ export async function rewriteDraft(
     schema: RewriteOutputSchema,
     vars: {
       concept_text: conceptToPrompt(concept),
+      sample_posts: samplePostsToPrompt(concept.samplePosts),
       pattern_label: p.label,
       pattern_thick: p.thick.join("・"),
       pattern_thin: p.thin.length ? p.thin.join("・") : "なし",

@@ -5,7 +5,7 @@ import { runAiTask } from "@/lib/ai/client";
 import { consumeAiQuota } from "@/lib/ai/usage";
 import { AiError } from "@/lib/ai/errors";
 import { WeekPlanOutputSchema, type AiDraft, type WeekPlanOutput, type WeekPost } from "@/lib/ai/schemas";
-import { conceptToPrompt, shortTarget } from "@/lib/concept";
+import { conceptToPrompt, samplePostsToPrompt, shortTarget } from "@/lib/concept";
 import { getPattern, PATTERN_KEYS, patternsAsMarkdownTable, type PatternKey } from "@/lib/patterns";
 import { runChecks } from "@/lib/checks";
 import { aggregate, MIN_POSTS_FOR_VERDICT, WEEKDAYS_JA } from "@/lib/insights/analytics";
@@ -132,6 +132,7 @@ export async function generateWeekPlan(userId: string, input: WeekInput): Promis
     schema: WeekPlanOutputSchema,
     vars: {
       concept_text: conceptToPrompt(concept),
+      sample_posts: samplePostsToPrompt(concept.samplePosts),
       target_short: shortTarget(concept.target),
       start_label: days[0].label,
       days: days.map((d) => `- ${d.day}日目: ${d.label} ${input.time2 ? `1回目 ${input.time}／2回目 ${input.time2}` : input.time}`),

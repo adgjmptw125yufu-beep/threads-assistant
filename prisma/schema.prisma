@@ -140,6 +140,8 @@ model ConceptProfile {
   offer          String?
   /// 12. 発信しないこと
   avoid          String?
+  /// お手本の投稿（「---」の行で区切る）。書き方だけをまねさせる
+  samplePosts    String?
   /// 12の補足: 自動チェックで止める言葉
   ngWords   String[]
   updatedAt DateTime @updatedAt

@@ -173,6 +173,21 @@ export function parseTsv(raw: string): string[][] {
   return rows.map((r) => r.map((v) => v.trim()));
 }
 
+export const SAMPLE_POSTS_MAX = 12000;
+
+/** お手本の投稿を「---」の行で1件ずつに分ける */
+export function splitSamplePosts(text: string | null | undefined): string[] {
+  return (text ?? "").replace(/\r\n?/g, "\n").split(/^\s*-{3,}\s*$/m).map((s) => s.trim()).filter(Boolean);
+}
+
+/** 表からコピーした複数のマスなら、1行（1件）ずつ「---」で区切った文にする。ふつうの文章なら null */
+export function samplePostsFromCells(raw: string): string | null {
+  // 改行を含むマスは引用符で囲まれ、横に並んだマスはタブで区切られる
+  if (!/(^|[\n\t])"/.test(raw) && !raw.includes("\t")) return null;
+  const posts = parseTsv(raw).map((r) => r.filter(Boolean).join("\n")).filter(Boolean);
+  return posts.length > 1 ? posts.join("\n---\n") : null;
+}
+
 export type ConceptPaste = { ok: true; values: Partial<Record<ConceptKey | "offer", string>>; count: number } | { ok: false; error: string };
 
 /**

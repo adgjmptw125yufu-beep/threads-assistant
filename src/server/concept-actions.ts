@@ -39,6 +39,7 @@ export async function saveConcept(_prev: ConceptFormState, formData: FormData): 
     funnel: rest.funnel ?? null,
     avoid: rest.avoid ?? null,
     offer: rest.offer ?? null,
+    samplePosts: rest.samplePosts ?? null,
   };
   const existed = await prisma.conceptProfile.findUnique({ where: { userId } });
   await prisma.conceptProfile.upsert({ where: { userId }, create: { userId, ...data }, update: data });

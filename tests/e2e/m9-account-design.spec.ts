@@ -41,7 +41,15 @@ test("アカウント設計: シートから貼り付け → 保存 → 投稿�
 
   await page.getByRole("link", { name: "見直す" }).click();
   await page.getByLabel("最終ゴール").fill("");
+  await page.getByLabel("お手本の投稿").evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", '"1つ目\n続き"\n"2つ目\n続き"');
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByTestId("sample-count")).toContainText("2件");
   await page.getByRole("button", { name: "保存する" }).click();
   await expect(page.getByText("保存しました。次に作る投稿から反映されます")).toBeVisible();
   expect(sql(`SELECT goal IS NULL AND usp = 'メモから始める' FROM "ConceptProfile"`)).toBe("t");
+  await page.goto("/drafts/new");
+  await expect(page.getByTestId("concept-note")).toContainText("お手本の投稿 2件");
 });

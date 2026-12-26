@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CONCEPT_FIELDS, countFilled, parseConceptPaste, parseTsv } from "@/lib/concept-fields";
-import { conceptSchema, conceptToPrompt, shortTarget } from "@/lib/concept";
+import { CONCEPT_FIELDS, countFilled, samplePostsFromCells, splitSamplePosts, parseConceptPaste, parseTsv } from "@/lib/concept-fields";
+import { conceptSchema, conceptToPrompt, samplePostsToPrompt, shortTarget } from "@/lib/concept";
 
 const cells = [
   "みお｜朝5分の家計メモ",
@@ -44,6 +44,17 @@ describe("コンセプト設計シートの貼り付け", () => {
     expect(r.ok && r.values.goal === undefined && r.values.target === cells[4]).toBe(true);
     expect(parseConceptPaste("こんにちは").ok).toBe(false);
     expect(parseConceptPaste("a\nb\nc").ok).toBe(false);
+  });
+});
+
+describe("お手本の投稿", () => {
+  it("---の行で分け、表のマスは自動で区切る。ふつうの文章はそのまま", () => {
+    expect(splitSamplePosts("a\r\n\r\nb\r\n---\r\nc\n---\n")).toEqual(["a\n\nb", "c"]);
+    expect(splitSamplePosts(null)).toEqual([]);
+    expect(splitSamplePosts(samplePostsFromCells('"1行目\n\n2行目"\n"別の\n投稿"'))).toEqual(["1行目\n\n2行目", "別の\n投稿"]);
+    expect(samplePostsFromCells("1行目\n\n2行目")).toBeNull();
+    expect(samplePostsToPrompt("a\n---\nb")).toContain("<お手本 2>\nb\n</お手本 2>");
+    expect(samplePostsToPrompt("")).toBe("なし");
   });
 });
 
