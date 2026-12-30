@@ -26,5 +26,8 @@ export function renderTemplate(template: string, vars: Record<string, unknown>):
 }
 
 export async function renderPrompt(name: string, vars: Record<string, unknown>): Promise<string> {
-  return renderTemplate(await loadPrompt(name), vars);
+  const template = await loadPrompt(name);
+  // 自然な文章のルールは、投稿を書くプロンプトすべてで同じものを使う
+  const shared = template.includes("{{natural_rules}}") ? { natural_rules: (await loadPrompt("natural-writing")).trim() } : {};
+  return renderTemplate(template, { ...vars, ...shared });
 }

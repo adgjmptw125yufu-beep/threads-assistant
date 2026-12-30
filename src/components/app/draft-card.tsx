@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { PostDraft } from "@prisma/client";
 import { getPattern, CTA_TYPE_LABEL, type PatternKey } from "@/lib/patterns";
 import { threadsLength } from "@/lib/checks/text";
-import { isOfferDraft, type CheckResult } from "@/lib/checks";
+import { aiStyleCheck, isOfferDraft, type CheckResult } from "@/lib/checks";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,9 @@ import { AimNote, draftAim } from "@/components/app/aim-note";
 /** 5パターンを並べて見るためのカード */
 export function DraftCard({ draft, back }: { draft: PostDraft; back: string }) {
   const p = getPattern(draft.pattern as PatternKey);
-  const checks = (draft.checks as unknown as CheckResult[] | null) ?? [];
+  // AIっぽさの確認は、この機能より前に作った投稿案にも出す
+  const saved = (draft.checks as unknown as CheckResult[] | null) ?? [];
+  const checks = [...saved.filter((c) => c.id !== "ai_style"), aiStyleCheck([draft.body, ...draft.continuation].join("\n\n"))];
   const editable = draft.status === "draft" || draft.status === "approved" || draft.status === "failed";
   const offer = isOfferDraft(draft);
   return (

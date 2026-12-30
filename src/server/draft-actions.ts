@@ -9,6 +9,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getSessionUserId } from "@/lib/auth/session";
 import { generateDraftBatch, getCheckContext, regenerateDraft, rewriteDraft } from "@/lib/drafts/service";
+import { humanizeBatch, revertNatural } from "@/lib/drafts/humanize";
 import { aiErrorMessage, AiError } from "@/lib/ai/errors";
 import { runChecks, type CheckResult } from "@/lib/checks";
 import { firstLine, THREADS_TEXT_LIMIT, threadsLength } from "@/lib/checks/text";
@@ -134,6 +135,37 @@ export async function scheduleWeekAction(formData: FormData) {
   redirect(`${back}?${query}`);
 }
 
+/* ---------- AIっぽさをまとめて直す ---------- */
+
+const draftsPath = (formData: FormData) => {
+  const b = String(formData.get("back") ?? "");
+  return /^\/drafts\/(week|batch)\/[\w-]+$/.test(b) ? b : "/drafts";
+};
+
+export async function humanizeBatchAction(formData: FormData) {
+  const userId = await uid();
+  const batchId = String(formData.get("batchId") ?? "");
+  const back = draftsPath(formData);
+  let query: string;
+  try {
+    const r = await humanizeBatch(userId, batchId);
+    query = `natural=${r.changed}&unscheduled=${r.unscheduled}`;
+  } catch (e) {
+    await goToManualAi(e, "drafts.humanize", { batchId, back });
+    query = `error=${encodeURIComponent(errorText(e))}`;
+  }
+  revalidatePath("/", "layout");
+  redirect(`${back}?${query}`);
+}
+
+export async function revertNaturalAction(formData: FormData) {
+  const userId = await uid();
+  const back = draftsPath(formData);
+  const n = await revertNatural(userId, String(formData.get("batchId") ?? ""));
+  revalidatePath("/", "layout");
+  redirect(`${back}?reverted=${n}`);
+}
+
 /* ---------- 編集・再指示 ---------- */
 
 const editSchema = z.object({
@@ -198,13 +230,16 @@ export type RewriteResult =
   | { ok: false; error: string };
 
 const INSTRUCTIONS = ["もっと短く", "共感を強く", "フックを強く", "具体例を足す"] as const;
+const NATURAL_CHIP = "AIっぽさを消す";
+const NATURAL_INSTRUCTION =
+  "AIっぽさを消して、本人が書いたような自然な文にする。上の「AIっぽさを消す」のルール全部に照らして、文の順番・長さ・始め方・しめ方から書き直す（「元の文を残す」より優先）。話の中身とねらいは変えず、ない体験や数字は足さない";
 
 export async function rewriteDraftAction(edit: DraftEdit, instruction: string): Promise<RewriteResult> {
   const userId = await uid();
   const parsed = editSchema.safeParse(edit);
   const ins = instruction.trim().slice(0, 200);
   if (!parsed.success || !ins) return { ok: false, error: "入力を確認してください" };
-  const instructionText = (INSTRUCTIONS as readonly string[]).includes(ins) ? ins : `ユーザーの指示: ${ins}`;
+  const instructionText = (INSTRUCTIONS as readonly string[]).includes(ins) ? ins : ins === NATURAL_CHIP ? NATURAL_INSTRUCTION : `ユーザーの指示: ${ins}`;
   try {
     const draft = await loadEditable(userId, edit.draftId);
     const r = await rewriteDraft(

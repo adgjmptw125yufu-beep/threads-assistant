@@ -44,6 +44,11 @@ export type WeekPost = z.infer<typeof WeekPostSchema>;
 export const WeekPlanOutputSchema = z.object({ week_theme: z.string(), posts: z.array(WeekPostSchema) });
 export type WeekPlanOutput = z.infer<typeof WeekPlanOutputSchema>;
 
+/** できている投稿案を、まとめて自然な文に直す */
+export const HumanizeOutputSchema = z.object({
+  posts: z.array(z.object({ no: z.number(), body: z.string(), continuation: z.array(z.string()), cta_text: z.string() })),
+});
+
 /** 投稿案の再指示（「もっと短く」など） */
 export const RewriteOutputSchema = z.object({ draft: DraftSchema, change_note: z.string() });
 export type RewriteOutput = z.infer<typeof RewriteOutputSchema>;

@@ -1,4 +1,5 @@
 import { getPattern, type CtaStrength, type CtaType, type PatternKey } from "@/lib/patterns";
+import { findAiStyle } from "./ai-style";
 import { countUniqueLinks, firstLine, similarity, THREADS_TEXT_LIMIT, threadsLength, visibleLength } from "./text";
 
 /**
@@ -8,7 +9,7 @@ import { countUniqueLinks, firstLine, similarity, THREADS_TEXT_LIMIT, threadsLen
 export type CheckStatus = "pass" | "warn" | "fail";
 
 export interface CheckResult {
-  id: "length" | "hook" | "emphasis" | "cta" | "ng_words" | "exaggeration" | "medical" | "similar_hook" | "links";
+  id: "length" | "hook" | "emphasis" | "cta" | "ng_words" | "exaggeration" | "medical" | "similar_hook" | "links" | "ai_style";
   label: string;
   status: CheckStatus;
   message: string;
@@ -90,6 +91,17 @@ function emphasisSignals(pattern: PatternKey, text: string, hook: string): { ok:
       return { ok: n >= 2, note: n >= 2 ? "過去 → きっかけ → 現在の流れがあります" : "「以前は… → きっかけ → 今は…」の流れを入れると、人が見える体験談になります" };
     }
   }
+}
+
+/** AIっぽい言い回し。目安なので予約は止めない。1つだけなら知らせるだけ */
+export function aiStyleCheck(allText: string): CheckResult {
+  const hits = findAiStyle(allText);
+  return {
+    id: "ai_style",
+    label: "AIっぽい言い回し",
+    status: hits.length >= 2 ? "warn" : "pass",
+    message: !hits.length ? "見つかりません" : hits.length >= 2 ? `気になる言い方があります: ${hits.join("、")}` : `目立つほどではありません（${hits[0]}）`,
+  };
 }
 
 export function runChecks(draft: DraftForCheck, ctx: CheckContext): CheckResult[] {
@@ -227,6 +239,9 @@ export function runChecks(draft: DraftForCheck, ctx: CheckContext): CheckResult[
     status: links > 5 ? "fail" : "pass",
     message: links > 5 ? `1つの投稿にリンクが${links}個あります（5個まで）` : `リンク ${links}個`,
   });
+
+  // 10. AIっぽい言い回し
+  results.push(aiStyleCheck(allText));
 
   return results;
 }

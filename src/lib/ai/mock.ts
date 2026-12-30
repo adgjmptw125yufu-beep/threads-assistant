@@ -144,6 +144,9 @@ function mockRewrite(vars: Vars): { draft: AiDraft; change_note: string } {
     const paras = draft.body.split(/\n{2,}/);
     body = [paras[0], paras[1], paras[paras.length - 1]].filter((p, i, a) => p && a.indexOf(p) === i).join("\n\n");
     note = "途中の段落を削り、短くしました";
+  } else if (/AIっぽ/.test(instruction)) {
+    body = ["ちょっと聞いてください", ...lines.slice(1)].join("\n");
+    note = "話し言葉に直しました";
   } else if (/共感/.test(instruction)) {
     body = [lines[0], "", "「わかってはいるけど、できない」。そう感じる日、ありますよね。", ...lines.slice(1)].join("\n");
     note = "1行目のあとに、読者の本音を代弁する一文を足しました";
@@ -221,6 +224,15 @@ export function runMockTask(name: string, vars: Vars): unknown {
       const targets = (vars.target_keys as PatternKey[] | undefined) ?? ["hook", "empathy", "question", "howto", "story"];
       return { drafts: targets.map((p) => mockDraft(p, vars)) };
     }
+    case "post-humanize":
+      return {
+        posts: (vars.posts as { no: number; body: string; continuation: string[]; cta_text: string }[]).map((p) => ({
+          no: p.no,
+          body: p.body.replace(/^(実は、?)?/, "ちょっと聞いてください。"),
+          continuation: p.continuation,
+          cta_text: p.cta_text,
+        })),
+      };
     case "post-rewrite":
       return mockRewrite(vars);
     case "pattern-classify":

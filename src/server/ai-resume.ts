@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { isManualPending, withManualAnswer } from "@/lib/ai/manual";
 import { aiErrorMessage, AiError } from "@/lib/ai/errors";
 import { generateDraftBatch, regenerateDraft, rewriteDraft, type DraftInput } from "@/lib/drafts/service";
+import { humanizeBatch } from "@/lib/drafts/humanize";
 import { generateWeekPlan, type WeekInput } from "@/lib/drafts/week";
 import { generateReport, ReportError } from "@/lib/insights/report";
 import { ReplyError, summarizeReplies } from "@/lib/insights/replies";
@@ -50,6 +51,14 @@ const HANDLERS = {
       return `/drafts/week/${id}`;
     },
     back: () => "/drafts/week/new",
+  },
+  "drafts.humanize": {
+    async run(userId, a) {
+      const r = await humanizeBatch(userId, str(a.batchId));
+      revalidatePath("/", "layout");
+      return `${str(a.back)}?natural=${r.changed}&unscheduled=${r.unscheduled}`;
+    },
+    back: (a) => str(a.back) || "/drafts",
   },
   "drafts.regenerate": {
     async run(userId, a) {

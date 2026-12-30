@@ -7,6 +7,7 @@ import { isOfferDraft } from "@/lib/checks";
 import { planLabel } from "@/lib/drafts/week";
 import { formatTz } from "@/lib/time";
 import { Button } from "@/components/ui/button";
+import { HumanizePanel, type HumanizeParams } from "@/components/app/humanize-panel";
 import { DraftCard } from "@/components/app/draft-card";
 import { scheduleWeekAction } from "@/server/draft-actions";
 import { CalendarCheck } from "lucide-react";
@@ -18,12 +19,12 @@ export default async function WeekPlanPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; scheduled?: string; skipped?: string }>;
+  searchParams: Promise<{ error?: string; scheduled?: string; skipped?: string } & HumanizeParams>;
 }) {
   const user = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
-  const drafts = await prisma.postDraft.findMany({ where: { userId: user.id, batchId: id, planDay: { not: null } }, orderBy: [{ planDay: "asc" }, { plannedAt: "asc" }] });
+  const drafts = await prisma.postDraft.findMany({ where: { userId: user.id, batchId: id, planDay: { not: null } }, include: { schedule: true }, orderBy: [{ planDay: "asc" }, { plannedAt: "asc" }] });
   if (!drafts.length) notFound();
   const tz = user.timezone;
   const input = (drafts[0].input ?? {}) as { weekTheme?: string; offer?: string };
@@ -69,6 +70,7 @@ export default async function WeekPlanPage({
           </form>
         )}
       </div>
+      <HumanizePanel batchId={id} back={`/drafts/week/${id}`} drafts={drafts} result={sp} />
       <p className="text-sm text-muted-foreground">
         内容を確かめて、直したい投稿は「編集・予約する」から直してください。チェックで問題が見つかった投稿は、まとめて予約のときに飛ばします。
       </p>

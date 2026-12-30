@@ -30,7 +30,7 @@ export interface EditorProps {
   pendingRewrite?: { body: string; continuation: string[]; ctaText: string; changeNote: string } | null;
 }
 
-const CHIPS = ["もっと短く", "共感を強く", "フックを強く", "具体例を足す"];
+const CHIPS = ["AIっぽさを消す", "もっと短く", "共感を強く", "フックを強く", "具体例を足す"];
 
 function Counter({ text }: { text: string }) {
   const n = threadsLength(text);

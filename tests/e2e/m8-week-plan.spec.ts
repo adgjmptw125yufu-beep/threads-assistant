@@ -75,3 +75,26 @@ test("1日2回: 2つの時刻を選ぶと14件が並び、まとめて予約で�
   await page.getByTestId("schedule-week").click();
   await expect(page.getByTestId("week-scheduled")).toContainText("14件を予約しました");
 });
+
+test("AIっぽさをまとめて直す: 予約が外れる → 元に戻せる", async ({ page }) => {
+  await onboard(page);
+  await page.goto("/drafts/week/new");
+  await page.getByLabel("誘導する案件（必須）").fill("オンライン個別ケア");
+  await page.getByTestId("generate-week").click();
+  await expect(page).toHaveURL(/\/drafts\/week\/[^/]+$/, { timeout: 30_000 });
+  await page.getByTestId("schedule-week").click();
+  await expect(page.getByTestId("week-scheduled")).toContainText("7件");
+  await expect(page.getByTestId("humanize-warning")).toContainText("予約中の7件");
+  await page.getByTestId("humanize").click();
+  await expect(page.getByTestId("humanize-result")).toContainText("7件を書き直しました。7件の予約を外した");
+  await expect(page.getByTestId("draft-card").first()).toContainText("ちょっと聞いてください");
+  await expect(page.getByTestId("schedule-week")).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}${test.info().project.name}.png` });
+  await page.getByTestId("revert-natural").click();
+  await expect(page.getByText("7件を、直す前の文に戻しました")).toBeVisible();
+  await expect(page.getByTestId("draft-card").first()).not.toContainText("ちょっと聞いてください");
+
+  await page.getByTestId("draft-card").first().getByRole("link", { name: "編集・予約する" }).click();
+  await page.getByTestId("rewrite-AIっぽさを消す").click();
+  await expect(page.getByTestId("body")).toHaveValue(/^ちょっと聞いてください/);
+});
